@@ -8,6 +8,7 @@ import com.cavetale.core.event.minigame.MinigameMatchType;
 import com.cavetale.fam.trophy.Highscore;
 import com.cavetale.mytems.item.trophy.TrophyCategory;
 import com.winthier.creative.BuildWorld;
+import com.winthier.kit.Kits;
 import com.winthier.playercache.PlayerCache;
 import java.io.File;
 import java.io.IOException;
@@ -211,6 +212,7 @@ public final class ColorfallAdminCommand extends AbstractCommand<ColorfallPlugin
             plugin.getSaveState().getScores(),
             "Colorfall"
         );
+        Kits.autoCreateKit(sender, "colorfall", plugin.getSaveState().getScores().keySet());
     }
 
     private void scoreDump(CommandSender sender) {

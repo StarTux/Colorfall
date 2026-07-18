@@ -15,6 +15,7 @@ depend:
 - Fam
 - Creative
 - AFK
+- Kit
 softdepend: []
 
 commands:
