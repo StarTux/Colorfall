@@ -34,6 +34,7 @@ import org.bukkit.Instrument;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Note;
+import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
 import org.bukkit.World;
@@ -44,6 +45,8 @@ import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import static com.cavetale.core.font.Unicode.tiny;
@@ -85,6 +88,11 @@ public final class ColorfallGame {
     protected long currentRoundDuration;
     protected boolean currentRoundRandomized;
     protected BlockData currentColor;
+    private static final int MEMORY_TICKS = 100;
+    private RoundVote vote;
+    private SpecialRound specialRound;
+    private SpecialRound nextSpecialRound;
+    private Block goldenBlock;
     protected boolean obsolete = false;
     @Setter protected boolean test = false;
     protected long secondsLeft; // scoreboard
@@ -293,6 +301,95 @@ public final class ColorfallGame {
         }
     }
 
+    RoundVote voteFor(final Player player) {
+        return state == GameState.STARTED && getGamePlayer(player).isSpectator() ? vote : null;
+    }
+
+    void inviteToVote(final Player player) {
+        final RoundVote ballot = voteFor(player);
+        if (ballot != null) ballot.invite(player);
+    }
+
+    private void finishVote() {
+        if (vote == null || (currentRoundIdx + 1) % 5 != 0) return;
+        nextSpecialRound = vote.winner();
+        vote = null;
+        for (final Player player : getPresentPlayers()) {
+            player.sendMessage(text("Round " + (currentRoundIdx + 1) + " — " + nextSpecialRound.title, GOLD));
+            player.sendMessage(text(nextSpecialRound.description, AQUA));
+            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1f);
+        }
+    }
+
+    private boolean canPlay(final Player player) {
+        final GamePlayer gp = getGamePlayer(player);
+        return state == GameState.STARTED && gp.isPlayer() && !gp.diedThisRound()
+            && player.getGameMode() == GameMode.ADVENTURE;
+    }
+
+    boolean hasUnlimitedSnowballs(final Player player) {
+        return specialRound == SpecialRound.SNOWBALL_FRENZY && roundState == RoundState.RUNNING && canPlay(player);
+    }
+
+    private void shuffleFloor() {
+        gameMap.randomizeBlocks();
+        goldenBlock = null;
+        if (specialRound == SpecialRound.MEMORY) return;
+        final List<Block> blocks = gameMap.getReplacedBlocks();
+        final int start = ThreadLocalRandom.current().nextInt(blocks.size());
+        for (int i = 0; i < blocks.size(); i++) {
+            final Block block = blocks.get((start + i) % blocks.size());
+            if (block.getBlockData().equals(currentColor) && gameMap.isBlockWithinCuboid(block)
+                && block.getRelative(0, 1, 0).isPassable() && block.getRelative(0, 2, 0).isPassable()) {
+                goldenBlock = block;
+                break;
+            }
+        }
+    }
+
+    private void awardGoldenBlock() {
+        if (goldenBlock == null || !goldenBlock.getBlockData().equals(currentColor)) return;
+        for (final Player player : getPresentPlayers()) {
+            if (!canPlay(player) || !player.getLocation().subtract(0, 0.05, 0).getBlock().equals(goldenBlock)) continue;
+            final ItemStack reward = currentRound.randomPowerup(gameMap);
+            givePowerup(player, reward);
+            player.sendMessage(text("Golden Block! You earned a powerup.", GOLD));
+            player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.5f);
+        }
+        goldenBlock = null;
+    }
+
+    private void givePowerup(final Player player, final ItemStack item) {
+        for (final ItemStack leftover : player.getInventory().addItem(item).values()) {
+            player.getWorld().dropItem(player.getLocation(), leftover).setOwner(player.getUniqueId());
+        }
+    }
+
+    private void tickSpecialRound() {
+        if (goldenBlock != null && roundTicks % 4 == 0) {
+            gameMap.getWorld().spawnParticle(Particle.DUST, goldenBlock.getLocation().add(0.5, 1.8, 0.5),
+                                             12, 0.25, 0.48, 0.25, 0,
+                                             new Particle.DustOptions(org.bukkit.Color.fromRGB(0xFFD700), 1.7f));
+        }
+        if (specialRound == SpecialRound.MEMORY && roundTicks == MEMORY_TICKS) {
+            gameMap.hideColors();
+            final Color color = Color.fromBlockData(currentColor);
+            for (final Player player : getPresentPlayers()) {
+                player.showTitle(Title.title(text(color.niceName, color.toTextColor()), empty()));
+                player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 1f, 1f);
+            }
+        }
+        if (specialRound == SpecialRound.LOW_GRAVITY && roundTicks % 10 == 1) {
+            final int duration = (int) Math.min(12L, currentRoundDuration - roundTicks);
+            if (duration <= 0) return;
+            for (final Player player : getPresentPlayers()) {
+                if (!canPlay(player)) continue;
+                player.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, duration, 2, false, false));
+                player.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, duration, 0, false, false));
+            }
+        }
+    }
+
     private void onRoundStateChange(RoundState oldState, RoundState newState) {
         roundTicks = 0;
         World world = gameMap.getWorld();
@@ -301,13 +398,29 @@ public final class ColorfallGame {
         case RUNNING:
             currentRound = null;
             currentRoundIdx++;
+            specialRound = nextSpecialRound;
+            nextSpecialRound = null;
+            if (currentRoundIdx % 5 == 3) {
+                vote = new RoundVote(currentRoundIdx + 2);
+                for (final Player player : getPresentPlayers()) inviteToVote(player);
+            }
             setColorForRound();
             // Randomize every round
-            gameMap.randomizeBlocks();
+            shuffleFloor();
             currentRoundRandomized = false;
             disallowRandomize = false;
             Round round = getRound(currentRoundIdx);
             currentRoundDuration = round.getDuration();
+            if (specialRound == SpecialRound.MEMORY) {
+                round.setRandomize(false);
+                disallowRandomize = true;
+                currentRoundDuration += MEMORY_TICKS;
+                bossBar.name(text("Memorize the colors!", GOLD));
+            } else {
+                final Color target = Color.fromBlockData(currentColor);
+                bossBar.name(text(target.niceName, target.toTextColor(), BOLD));
+            }
+            bossBar.progress(1f);
             // If single player game not in debug mode, disable pvp.
             if (!moreThanOnePlayed && !debug) {
                 world.setGameRule(GameRules.PVP, false);
@@ -345,13 +458,20 @@ public final class ColorfallGame {
                         gp.setPlayer();
                     }
                 }
-                // Announce pvp and color.
+                if (specialRound == SpecialRound.SNOWBALL_FRENZY && canPlay(player)) {
+                    givePowerup(player, Powerup.SNOWBALLS.create(gameMap));
+                }
+                if (currentRoundIdx == 1) {
+                    player.sendMessage(text("Stand in the golden particles when the floor drops to win a powerup!", GOLD));
+                }
             }
             break;
             // Round time is over, remove blocks.
         case REMOVING_BLOCKS:
             gameMap.clearHighlightBlocks();
             world.setGameRule(GameRules.PVP, false);
+            if (specialRound == SpecialRound.MEMORY) gameMap.restorePaintedBlocks();
+            awardGoldenBlock();
             gameMap.removeBlocks(currentColor);
             for (GamePlayer gp : gamePlayers.values()) {
                 if (!gp.isPlayer()) continue;
@@ -368,6 +488,7 @@ public final class ColorfallGame {
             break;
             // Round is over, wait for next round.
         case OVER:
+            finishVote();
             break;
         default:
             break;
@@ -484,10 +605,15 @@ public final class ColorfallGame {
         }
         this.secondsLeft = (roundTimeLeft - 1) / 20 + 1;
         World world = gameMap.getWorld();
+        if (roundState == RoundState.RUNNING) tickSpecialRound();
         if (roundState == RoundState.RUNNING && roundTimeLeft % 20L == 0) {
             Round round = getRound(currentRoundIdx);
             Color color = Color.fromBlockData(currentColor);
-            bossBar.name(text(color.niceName, color.toTextColor(), BOLD));
+            if (specialRound == SpecialRound.MEMORY && roundTicks < MEMORY_TICKS) {
+                bossBar.name(text("Memorize! " + (MEMORY_TICKS - roundTicks) / 20, GOLD));
+            } else {
+                bossBar.name(text(color.niceName, color.toTextColor(), BOLD));
+            }
             bossBar.progress(currentRoundDuration == 0.0f
                                          ? 0.0f
                                          : (float) roundTimeLeft / (float) currentRoundDuration);
@@ -495,7 +621,7 @@ public final class ColorfallGame {
             if (seconds <= 3) disallowRandomize = true;
             for (Player player : getPresentPlayers()) {
                 // Countdown 3 seconds before round ends.
-                if (seconds > 0 && seconds <= 3) {
+                if (seconds > 0 && seconds <= 3 && (specialRound != SpecialRound.MEMORY || roundTicks > MEMORY_TICKS)) {
                     player.showTitle(Title.title(empty(),
                                                  text(seconds, RED),
                                                  times(Duration.ZERO, Duration.ofSeconds(1), Duration.ZERO)));
@@ -514,7 +640,7 @@ public final class ColorfallGame {
                     && roundTimeLeft + 40 >= Math.round(currentRoundDuration / 2)
                     && randomizeCooldown <= 0;
                 if (doRandomize) {
-                    gameMap.randomizeBlocks();
+                    shuffleFloor();
                     currentRoundRandomized = true;
                     randomizeCooldown = 5 * 20;
                     final Component title = textOfChildren(text("R", DARK_AQUA),
@@ -538,7 +664,7 @@ public final class ColorfallGame {
         if (roundState == RoundState.RUNNING) {
             if (roundTimeLeft <= 0) {
                 newState = RoundState.REMOVING_BLOCKS;
-            } else {
+            } else if (specialRound != SpecialRound.MEMORY) {
                 gameMap.animateBlocks(currentColor);
                 gameMap.highlightBlocks(currentColor);
             }
@@ -556,7 +682,7 @@ public final class ColorfallGame {
                     player.playSound(player.getEyeLocation(), Sound.ENTITY_FIREWORK_ROCKET_LARGE_BLAST, SoundCategory.MASTER, 0.2f, 1f);
                 } else {
                     player.showTitle(Title.title(text(seconds, GREEN),
-                                                 text("Round " + (currentRoundIdx + 1), GREEN),
+                                                 text(nextSpecialRound != null ? nextSpecialRound.title : "Round " + (currentRoundIdx + 1), GREEN),
                                                  times(Duration.ZERO, Duration.ofSeconds(1), Duration.ZERO)));
                     player.playNote(player.getEyeLocation(), Instrument.PIANO, new Note((int) seconds));
                 }
@@ -626,6 +752,7 @@ public final class ColorfallGame {
 
     public void onPlayerElimination(Player player) {
         getGamePlayer(player).setEndTime(new Date());
+        inviteToVote(player);
         for (Player p : getPresentPlayers()) {
             player.showTitle(Title.title(empty(),
                                          text(player.getName() + " died and is out of the game", RED)));
@@ -633,8 +760,19 @@ public final class ColorfallGame {
     }
 
     public boolean tryUseItemInHand(Player p) {
-        ItemStack itemInHand = p.getInventory().getItemInMainHand();
+        if (!canPlay(p)) return false;
+        final ItemStack itemInHand = p.getInventory().getItemInMainHand();
         if (itemInHand == null || itemInHand.getType() == Material.AIR) return false;
+        if (itemInHand.getType() == Material.FEATHER) {
+            if (roundState != RoundState.RUNNING && roundState != RoundState.REMOVING_BLOCKS) return true;
+            final Vector jump = p.getLocation().getDirection().multiply(0.65).setY(0.85);
+            p.setVelocity(jump);
+            p.setFallDistance(0f);
+            p.playSound(p.getLocation(), Sound.ENTITY_ENDER_DRAGON_FLAP, 0.7f, 1.5f);
+            itemInHand.subtract(1);
+            return true;
+        }
+        if (roundState != RoundState.RUNNING) return false;
         // The clock.
         if (itemInHand.getType() == Material.CLOCK) {
             for (Player pp : getPresentPlayers()) {
@@ -650,12 +788,14 @@ public final class ColorfallGame {
             getGamePlayer(p).addClock();
             return true;
         } else if (itemInHand.getType() == Material.EMERALD) {
-            if (disallowRandomize) {
+            if (specialRound == SpecialRound.MEMORY) {
+                p.sendMessage(text("Randomizers are disabled during Memory Round.", RED));
+            } else if (disallowRandomize) {
                 p.sendMessage(text(" " + "You can't use the randomizer this late in the round!", RED));
             } else {
                 if (randomizeCooldown <= 0) {
                     randomizeCooldown = 5 * 20;
-                    gameMap.randomizeBlocks();
+                    shuffleFloor();
                     itemInHand.subtract(1);
                     getGamePlayer(p).addRandomizer();
                     final Component message = textOfChildren(newline(),
@@ -760,21 +900,20 @@ public final class ColorfallGame {
      */
     public boolean onPlayerRightClick(Player player, ItemStack hand, Block block) {
         if (hand == null || hand.getType() == Material.AIR) return false;
-        if (hand.getType() == Material.FEATHER) {
-            if (gameMap.isColoredBlock(block)) {
-                Color color = Color.fromBlockData(block.getBlockData());
-                if (block.getType() != Material.AIR && block.getBlockData().equals(currentColor)) {
-                    player.sendMessage(text(" That block is " + color.niceName + ", and it is the right one!", GREEN));
-                } else {
-                    player.sendMessage(text(" That block is " + color.niceName + ". That's not the right one!", RED));
-                }
-            }
-            return true;
-        }
+        if (!canPlay(player)) return false;
+        if (hand.getType() == Material.FEATHER) return tryUseItemInHand(player);
         if (roundState == RoundState.RUNNING) {
             // Dyes.
             Color dyeColor = Color.fromDyeMaterial(hand.getType());
+            if (dyeColor != null && specialRound == SpecialRound.MEMORY) {
+                player.sendMessage(text("Dyes are disabled during Memory Round.", RED));
+                return true;
+            }
             if (dyeColor != null && block != null && gameMap.isColoredBlock(block)) {
+                if (block.equals(goldenBlock)) {
+                    player.sendMessage(text("The Golden Block cannot be painted.", GOLD));
+                    return true;
+                }
                 if (!gameMap.paintBlock(block, dyeColor)) return true;
                 player.getWorld().playSound(block.getLocation(), Sound.ENTITY_SHEEP_SHEAR, SoundCategory.MASTER, 0.2f, 1f);
                 hand.subtract(1);
@@ -804,6 +943,7 @@ public final class ColorfallGame {
             break;
         case STARTED:
             lines.add(textOfChildren(text(tiny("round "), GRAY), text(currentRoundIdx, WHITE)));
+            if (specialRound != null && roundState == RoundState.RUNNING) lines.add(text(specialRound.title, GOLD));
             lines.add(textOfChildren(text(tiny("time "), GRAY), text(secondsLeft, WHITE)));
             final GamePlayer gp = getGamePlayer(event.getPlayer());
             if (gp.isPlayer() && gp.isAlive()) {

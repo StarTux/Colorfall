@@ -5,6 +5,7 @@ import com.cavetale.core.event.hud.PlayerHudPriority;
 import com.cavetale.core.event.player.PlayerTPAEvent;
 import com.cavetale.fam.trophy.Highscore;
 import com.cavetale.mytems.item.trophy.TrophyCategory;
+import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
 import io.github.feydk.colorfall.util.Players;
 import io.papermc.paper.event.player.AsyncPlayerSpawnLocationEvent;
 import java.util.ArrayList;
@@ -90,6 +91,7 @@ public final class EventListener implements Listener {
         gp.setDisconnectedTicks(0);
         if (!gp.isPlayer() || game.getState() == GameState.END) {
             gp.setSpectator();
+            game.inviteToVote(player);
         } else {
             player.setGameMode(gp.diedThisRound() ? GameMode.SPECTATOR : GameMode.ADVENTURE);
             if (game.getState() == GameState.COUNTDOWN_TO_START) gp.lockForCountdown(player);
@@ -132,6 +134,14 @@ public final class EventListener implements Listener {
         } else {
             game.getGamePlayer(player).addEnderpearl();
         }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onThrowSnowball(final PlayerLaunchProjectileEvent event) {
+        if (!(event.getProjectile() instanceof Snowball)) return;
+        final Player player = event.getPlayer();
+        final ColorfallGame game = ColorfallGame.in(player.getWorld());
+        if (game != null && game.hasUnlimitedSnowballs(player)) event.setShouldConsume(false);
     }
 
     @EventHandler
@@ -254,7 +264,7 @@ public final class EventListener implements Listener {
         final Player player = event.getPlayer();
         final ColorfallGame game = ColorfallGame.in(player.getWorld());
         if (game == null) return;
-        if (game.tryUseItemInHand(player)) {
+        if (event.getHand() == EquipmentSlot.HAND && game.tryUseItemInHand(player)) {
             event.setCancelled(true);
         }
     }
@@ -264,7 +274,7 @@ public final class EventListener implements Listener {
         final Player player = event.getPlayer();
         final ColorfallGame game = ColorfallGame.in(player.getWorld());
         if (game == null) return;
-        if (game.tryUseItemInHand(player)) {
+        if (event.getHand() == EquipmentSlot.HAND && game.tryUseItemInHand(player)) {
             event.setCancelled(true);
         }
     }

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
 import org.bukkit.inventory.ItemStack;
 
 public final class Round {
@@ -65,6 +66,12 @@ public final class Round {
         r.pvpChance = this.pvpChance;
         r.randomizeChance = this.randomizeChance;
         return r;
+    }
+
+    ItemStack randomPowerup(final GameMap map) {
+        final List<Powerup> choices = powerups.keySet().stream().filter(key -> powerups.get(key) > 0).toList();
+        if (choices.isEmpty()) return Powerup.FEATHER.create(map);
+        return choices.get(ThreadLocalRandom.current().nextInt(choices.size())).create(map);
     }
 
     public List<ItemStack> getDistributedPowerups(final GameMap map) {

@@ -19,6 +19,7 @@ import static net.kyori.adventure.text.format.TextDecoration.ITALIC;
 @Getter
 @RequiredArgsConstructor
 public enum Powerup {
+    FEATHER("Feather"),
     ENDER_PEARL("EnderPearl"),
     SPECIAL_DYE("SpecialDye"),
     SPECIAL_CLOCK("SpecialClock"),
@@ -40,6 +41,9 @@ public enum Powerup {
 
     public ItemStack create(final GameMap map) {
         return switch (this) {
+        case FEATHER -> decorate(ItemStack.of(Material.FEATHER), Mytems.EAGLE, text("Feather"),
+                                 List.of(text("Right-click in midair to jump", DARK_AQUA),
+                                         text("up and forward, even while falling.", DARK_AQUA)));
         case ENDER_PEARL -> ItemStack.of(Material.ENDER_PEARL);
         case SNOWBALLS -> ItemStack.of(Material.SNOWBALL);
         case SPECIAL_DYE -> createDye(map);

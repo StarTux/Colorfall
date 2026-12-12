@@ -443,6 +443,14 @@ public final class GameMap {
         }
     }
 
+    void hideColors() {
+        final BlockData gray = Material.GRAY_CONCRETE.createBlockData();
+        for (final Block block : replacedBlocks) {
+            paintedBlocks.put(Vec3i.of(block), block.getBlockData());
+            block.setBlockData(gray, false);
+        }
+    }
+
     // Remove blocks that are not the currently active color.
     public void removeBlocks(final BlockData currentColor) {
         removedBlocksSolid.clear();
@@ -486,7 +494,7 @@ public final class GameMap {
 
     void restorePaintedBlocks() {
         for (Map.Entry<Vec3i, BlockData> entry : paintedBlocks.entrySet()) {
-            entry.getKey().toBlock(world).setBlockData(entry.getValue());
+            entry.getKey().toBlock(world).setBlockData(entry.getValue(), false);
         }
         paintedBlocks.clear();
     }

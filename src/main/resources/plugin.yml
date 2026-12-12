@@ -32,7 +32,7 @@ commands:
 permissions:
   colorfall.colorfall:
     description: colorfall command
-    default: op
+    default: true
 
   colorfall.admin:
     description: cfa command
