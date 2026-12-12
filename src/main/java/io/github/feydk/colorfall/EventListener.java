@@ -6,8 +6,12 @@ import com.cavetale.core.event.player.PlayerTPAEvent;
 import com.cavetale.fam.trophy.Highscore;
 import com.cavetale.mytems.item.trophy.TrophyCategory;
 import io.github.feydk.colorfall.util.Players;
+import io.papermc.paper.event.player.AsyncPlayerSpawnLocationEvent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
 import lombok.RequiredArgsConstructor;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -47,8 +51,8 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.util.Vector;
-import org.spigotmc.event.player.PlayerSpawnLocationEvent;
 import static net.kyori.adventure.text.Component.text;
 import static net.kyori.adventure.text.format.NamedTextColor.*;
 
@@ -264,10 +268,22 @@ public final class EventListener implements Listener {
     }
 
     @EventHandler
-    public void onPlayerSpawnLocation(PlayerSpawnLocationEvent event) {
-        final ColorfallGame game = ColorfallGame.in(event.getSpawnLocation().getWorld());
-        if (game == null) return;
-        event.setSpawnLocation(game.getSpawnLocation(event.getPlayer()));
+    public void onAsyncPlayerSpawnLocation(final AsyncPlayerSpawnLocationEvent event) {
+        final UUID uuid = event.getConnection().getProfile().getId();
+        final Location original = event.getSpawnLocation();
+        try {
+            final Location location = Bukkit.getScheduler().callSyncMethod(plugin, () -> {
+                    final ColorfallGame game = ColorfallGame.in(original.getWorld());
+                    return game != null ? game.getJoinSpawnOverride(uuid) : null;
+                }).get();
+            if (location != null) event.setSpawnLocation(location);
+        } catch (final InterruptedException exception) {
+            Thread.currentThread().interrupt();
+        } catch (final CancellationException | IllegalPluginAccessException exception) {
+            // The plugin was disabled while the player was joining.
+        } catch (final ExecutionException exception) {
+            throw new IllegalStateException("Could not resolve spawn location for " + uuid, exception.getCause());
+        }
     }
 
     @EventHandler

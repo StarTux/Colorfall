@@ -691,15 +691,13 @@ public final class ColorfallGame {
         return false;
     }
 
-    public Location getSpawnLocation(Player player) {
-        switch (state) {
-        case INIT:
-        case COUNTDOWN_TO_START:
-            final Location location = getGamePlayer(player).getSpawnLocation();
-            return location != null ? location : gameMap.getWorld().getSpawnLocation();
-        default:
-            return gameMap.getWorld().getSpawnLocation();
+    Location getJoinSpawnOverride(final UUID uuid) {
+        final GamePlayer gp = gamePlayers.get(uuid);
+        if (state == GameState.STARTED && gp != null && gp.isPlayer()) return null;
+        if (state == GameState.INIT || state == GameState.COUNTDOWN_TO_START) {
+            if (gp != null && gp.getSpawnLocation() != null) return gp.getSpawnLocation().clone();
         }
+        return gameMap.getWorld().getSpawnLocation();
     }
 
     public void setState(GameState newState) {
