@@ -40,7 +40,6 @@ public final class ColorfallPlugin extends JavaPlugin {
     protected final ColorfallCommand colorfallCommand = new ColorfallCommand(this);
     // Config stuff.
     protected int disconnectLimit;
-    protected int waitForPlayersDuration = 60;
     protected int countdownToStartDuration;
     protected int startedDuration;
     protected int endDuration;
@@ -48,7 +47,6 @@ public final class ColorfallPlugin extends JavaPlugin {
     //
     private final List<ColorfallGame> games = new ArrayList<>();
     protected SaveState saveState;
-    protected int ticksWaiting;
     protected List<Highscore> highscore = List.of();
     public static final Component TITLE = textOfChildren(text("C", BlockColor.ORANGE.textColor),
                                                          text("o", BlockColor.MAGENTA.textColor),
@@ -106,7 +104,6 @@ public final class ColorfallPlugin extends JavaPlugin {
 
     protected void loadConf() {
         disconnectLimit = getConfig().getInt("general.disconnectLimit");
-        waitForPlayersDuration = getConfig().getInt("general.waitForPlayersDuration", waitForPlayersDuration);
         countdownToStartDuration = getConfig().getInt("general.countdownToStartDuration");
         startedDuration = getConfig().getInt("general.startedDuration");
         endDuration = getConfig().getInt("general.endDuration");

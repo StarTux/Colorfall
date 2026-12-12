@@ -75,7 +75,6 @@ public final class ColorfallGame {
     protected String joinRandomStat;
     protected GameMap gameMap;
     // Level config, sent from the framework.
-    protected String mapID = "Classic";
     protected boolean debug = false;
     // Debug stuff.
     protected final List<String> debugStrings = new ArrayList<>();
@@ -227,8 +226,6 @@ public final class ColorfallGame {
         stateTicks = 0;
         switch (newState) {
         case INIT:
-            break;
-        case WAIT_FOR_PLAYERS:
             break;
         case COUNTDOWN_TO_START:
             for (Player player : getPresentPlayers()) {
@@ -407,7 +404,6 @@ public final class ColorfallGame {
         long theTicks = this.stateTicks++;
         switch (theState) {
         case INIT: return tickInit(theTicks);
-        case WAIT_FOR_PLAYERS: return tickWaitForPlayers(theTicks);
         case COUNTDOWN_TO_START: return tickCountdownToStart(theTicks);
         case STARTED: return tickStarted(theTicks);
         case END: return tickEnd(theTicks);
@@ -434,10 +430,6 @@ public final class ColorfallGame {
             }
         }
         gameMap.getBuildWorld().announceMap(gameMap.getWorld());
-    }
-
-    private GameState tickWaitForPlayers(long theTicks) {
-        return null;
     }
 
     private GameState tickCountdownToStart(long theTicks) {
@@ -702,7 +694,6 @@ public final class ColorfallGame {
     public Location getSpawnLocation(Player player) {
         switch (state) {
         case INIT:
-        case WAIT_FOR_PLAYERS:
         case COUNTDOWN_TO_START:
             final Location location = getGamePlayer(player).getSpawnLocation();
             return location != null ? location : gameMap.getWorld().getSpawnLocation();
@@ -723,8 +714,6 @@ public final class ColorfallGame {
         gameMap.cleanUp();
         gameMap = null;
     }
-
-    private String creativeWorldName;
 
     public void loadMap(final BuildWorld buildWorld, final World world) {
         if (plugin.getRounds().floorEntry(1) == null) {
@@ -823,9 +812,6 @@ public final class ColorfallGame {
         final List<Component> lines = new ArrayList<>();
         lines.add(plugin.TITLE);
         switch (state) {
-        case WAIT_FOR_PLAYERS:
-            lines.add(text("Waiting", GREEN));
-            break;
         case COUNTDOWN_TO_START:
             lines.add(text("Get ready.. " + secondsLeft, GREEN));
             break;
