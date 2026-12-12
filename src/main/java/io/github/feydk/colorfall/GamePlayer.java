@@ -17,7 +17,7 @@ public final class GamePlayer {
     protected final ColorfallGame game;
     protected final UUID uuid;
     protected boolean hasJoinedBefore = false;
-    protected PlayerType type;
+    protected PlayerType type = PlayerType.SPECTATOR;
     protected String name;
     protected boolean isAlive = true;
     protected long lastDeath;

@@ -157,14 +157,27 @@ public final class ColorfallGame {
 
     protected void tick() {
         ticks++;
+        for (GamePlayer gp : gamePlayers.values()) {
+            if (!gp.isPlayer()) continue;
+            final Player player = gp.getPlayer();
+            if (player != null && player.getWorld().equals(gameMap.getWorld())) {
+                gp.setDisconnectedTicks(0);
+                gp.onTick(player);
+            } else {
+                gp.setDisconnectedTicks(gp.getDisconnectedTicks() + 1);
+                if (gp.getDisconnectedTicks() >= plugin.getDisconnectLimit() * 20L) {
+                    gp.type = GamePlayer.PlayerType.SPECTATOR;
+                    gp.setEndTime(new Date());
+                }
+            }
+        }
         GameState newState = null;
         if (state == GameState.STARTED) {
             // Check if only one player is left.
             int aliveCount = 0;
             GamePlayer survivor = null;
-            for (Player player : getPresentPlayers()) {
-                GamePlayer gp = getGamePlayer(player);
-                if (gp.isAlive() && !gp.isSpectator()) {
+            for (GamePlayer gp : gamePlayers.values()) {
+                if (gp.isAlive() && gp.isPlayer()) {
                     survivor = gp;
                     aliveCount += 1;
                 }
@@ -172,7 +185,7 @@ public final class ColorfallGame {
             // There will only be picked a winner if there were
             // more than one player playing. Meaning that a SP
             // game shouldn't be rewarded with a win.
-            if ((!test && aliveCount == 1) && survivor != null && moreThanOnePlayed) {
+            if (!test && aliveCount == 1 && survivor != null && survivor.getDisconnectedTicks() == 0 && moreThanOnePlayed) {
                 // Consider this scenario: 2 players left
                 // alive, both with 1 life left.  Both of them
                 // falls about at the same time, but one
@@ -206,29 +219,15 @@ public final class ColorfallGame {
                         }
                     }
                 }
-            } else if (aliveCount == 0) {
-                winner = null;
-                newState = GameState.END;
+            } else {
+                winTicks = -1;
+                if (aliveCount == 0) {
+                    winner = null;
+                    newState = GameState.END;
+                }
             }
             if (randomizeCooldown > 0) {
                 randomizeCooldown--;
-            }
-        }
-        // Check for disconnects.
-        for (GamePlayer gp : new ArrayList<>(gamePlayers.values())) {
-            if (!gp.isPlayer()) continue;
-            Player player = Bukkit.getPlayer(gp.getUuid());
-            if (player != null) {
-                gp.onTick(player);
-            } else {
-                // Kick players who disconnect too long.
-                long discTicks = gp.getDisconnectedTicks();
-                if (discTicks > plugin.getDisconnectLimit() * 20) {
-                    plugin.getLogger().info("Kicking " + gp.getName() + " because they were disconnected too long");
-                    gp.setSpectator();
-                    gamePlayers.remove(gp.getUuid());
-                }
-                gp.setDisconnectedTicks(discTicks + 1);
             }
         }
         if (newState == null) {
@@ -249,46 +248,23 @@ public final class ColorfallGame {
         case WAIT_FOR_PLAYERS:
             break;
         case COUNTDOWN_TO_START:
-            // Once the countdown starts, remove everyone who disconnected.
-            for (GamePlayer gp: gamePlayers.values()) {
-                Player player = Bukkit.getPlayer(gp.getUuid());
-                if (player == null) {
-                    gp.setSpectator();
-                }
-                if (gp.isPlayer()) {
-                    gp.setLives(plugin.getLives());
-                }
-            }
             for (Player player : getPresentPlayers()) {
-                if (player.isPermissionSet("group.streamer") && player.hasPermission("group.streamer")) continue;
-                GamePlayer gp = getGamePlayer(player);
+                final GamePlayer gp = getGamePlayer(player);
+                if (!gp.isPlayer()) continue;
+                gp.setLives(plugin.getLives());
                 player.teleport(gp.getSpawnLocation());
                 Players.clearInventory(player);
-                gp.setPlayer();
                 player.setWalkSpeed(0.0f);
             }
             break;
         case STARTED:
-            int count = 0;
+            moreThanOnePlayed = countActivePlayers() > 1;
             for (Player player : getPresentPlayers()) {
-                if (player.isPermissionSet("group.streamer") && player.hasPermission("group.streamer")) continue;
-                giveStartingItems(player);
-                GamePlayer gp = getGamePlayer(player);
+                final GamePlayer gp = getGamePlayer(player);
+                if (!gp.isPlayer()) continue;
                 player.setWalkSpeed(0.2f);
-                gp.setStartTime(new Date());
-                player.playSound(player.getEyeLocation(), Sound.ENTITY_WITHER_SPAWN, SoundCategory.MASTER, 1f, 1f);
-                if (plugin.saveState.event) {
-                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "ml add " + player.getName());
-                }
-                if (plugin.saveState.event) {
-                    plugin.saveState.addScore(player.getUniqueId(), 1);
-                }
-                count++;
+                startPlaying(player, gp);
             }
-            if (plugin.saveState.event) {
-                plugin.computeHighscore();
-            }
-            moreThanOnePlayed = count > 1;
             break;
         case END:
             // Match complete event
@@ -319,7 +295,7 @@ public final class ColorfallGame {
                 players.sort(comparing(GamePlayer::getRoundsPlayed).reversed());
                 // We give the winner(s) 10 points, the 2nd 7, then 4, then 1.
                 int scoreBonus = 10;
-                int roundsPlayed = players.get(0).getRoundsPlayed();
+                int roundsPlayed = players.isEmpty() ? 0 : players.get(0).getRoundsPlayed();
                 for (GamePlayer gp : players) {
                     if (gp.getRoundsPlayed() <= 0) break;
                     if (roundsPlayed != gp.getRoundsPlayed()) {
@@ -402,7 +378,7 @@ public final class ColorfallGame {
             for (GamePlayer gp : gamePlayers.values()) {
                 if (!gp.isPlayer()) continue;
                 Player player = Bukkit.getPlayer(gp.getUuid());
-                if (player == null) continue;
+                if (player == null || !player.getWorld().equals(world)) continue;
                 checkOutOfBounds(player, gp);
             }
             break;
@@ -461,12 +437,17 @@ public final class ColorfallGame {
 
     public void bringPlayers(List<Player> playerList) {
         for (Player player : playerList) {
-            Players.reset(player);
             GamePlayer gp = getGamePlayer(player);
-            gp.setPlayer();
-            Location loc = gameMap.dealSpawnLocation();
+            final Location loc = gameMap.dealSpawnLocation();
             gp.setSpawnLocation(loc);
-            player.teleport(loc, TeleportCause.PLUGIN);
+            if (!player.teleport(loc, TeleportCause.PLUGIN)) continue;
+            Players.reset(player);
+            if (player.isPermissionSet("group.streamer") && player.hasPermission("group.streamer")) {
+                gp.setSpectator();
+            } else {
+                gp.setPlayer();
+                gp.setLives(plugin.getLives());
+            }
         }
         gameMap.getBuildWorld().announceMap(gameMap.getWorld());
     }
@@ -641,9 +622,16 @@ public final class ColorfallGame {
         return null;
     }
 
-    private void giveStartingItems(Player player) {
-        // Give one dye.
+    void startPlaying(final Player player, final GamePlayer gp) {
+        if (gp.getStartTime() != null) return;
+        gp.setStartTime(new Date());
         player.getInventory().addItem(gameMap.getDye());
+        player.playSound(player.getEyeLocation(), Sound.ENTITY_WITHER_SPAWN, SoundCategory.MASTER, 1f, 1f);
+        if (plugin.saveState.event) {
+            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "ml add " + player.getName());
+            plugin.saveState.addScore(player.getUniqueId(), 1);
+            plugin.computeHighscore();
+        }
     }
 
     public void onPlayerDeath(Player player) {
@@ -730,7 +718,8 @@ public final class ColorfallGame {
         case INIT:
         case WAIT_FOR_PLAYERS:
         case COUNTDOWN_TO_START:
-            return getGamePlayer(player).getSpawnLocation();
+            final Location location = getGamePlayer(player).getSpawnLocation();
+            return location != null ? location : gameMap.getWorld().getSpawnLocation();
         default:
             return gameMap.getWorld().getSpawnLocation();
         }

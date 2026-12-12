@@ -37,6 +37,7 @@ import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.hanging.HangingBreakEvent;
 import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerInteractAtEntityEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -62,29 +63,36 @@ public final class EventListener implements Listener {
             Players.reset(player);
             return;
         }
+        enterArena(player);
+    }
+
+    @EventHandler
+    public void onPlayerChangedWorld(final PlayerChangedWorldEvent event) {
+        final Player player = event.getPlayer();
+        if (ColorfallGame.in(event.getFrom()) != null) {
+            player.setWalkSpeed(0.2f);
+        }
+        enterArena(player);
+    }
+
+    private void enterArena(final Player player) {
         final ColorfallGame game = ColorfallGame.in(player.getWorld());
         if (game == null) return;
         final GamePlayer gp = game.getGamePlayer(player);
         gp.setDisconnectedTicks(0);
-        if (gp.isSpectator()) {
+        if (!gp.isPlayer() || game.getState() == GameState.END) {
             gp.setSpectator();
-            return;
-        }
-        switch (game.getState()) {
-        case STARTED:
-            gp.setSpectator();
-            break;
-        case INIT:
-        case WAIT_FOR_PLAYERS:
-        case COUNTDOWN_TO_START:
-            break;
-        default:
+        } else {
+            player.setGameMode(gp.diedThisRound() ? GameMode.SPECTATOR : GameMode.ADVENTURE);
+            player.setWalkSpeed(game.getState() == GameState.COUNTDOWN_TO_START ? 0.0f : 0.2f);
+            if (game.getState() == GameState.STARTED) game.startPlaying(player, gp);
         }
     }
 
     @EventHandler
-    public void onPlayerQuit(PlayerQuitEvent event) {
-        event.getPlayer().setWalkSpeed(0.2f);
+    public void onPlayerQuit(final PlayerQuitEvent event) {
+        final Player player = event.getPlayer();
+        if (ColorfallGame.in(player.getWorld()) != null) player.setWalkSpeed(0.2f);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -162,6 +170,7 @@ public final class EventListener implements Listener {
         if (didFallOut) {
             event.setCancelled(true);
             Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (!player.isOnline() || ColorfallGame.in(player.getWorld()) != game || gp.diedThisRound()) return;
                     player.setHealth(20);
                     player.setVelocity(new Vector().zero());
                     Location location = gp.getSpawnLocation();
@@ -247,11 +256,7 @@ public final class EventListener implements Listener {
     public void onPlayerSpawnLocation(PlayerSpawnLocationEvent event) {
         final ColorfallGame game = ColorfallGame.in(event.getSpawnLocation().getWorld());
         if (game == null) return;
-        if (game == null || game.getGameMap() == null) {
-            event.setSpawnLocation(plugin.getLobbyWorld().getSpawnLocation());
-        } else {
-            event.setSpawnLocation(game.getSpawnLocation(event.getPlayer()));
-        }
+        event.setSpawnLocation(game.getSpawnLocation(event.getPlayer()));
     }
 
     @EventHandler
