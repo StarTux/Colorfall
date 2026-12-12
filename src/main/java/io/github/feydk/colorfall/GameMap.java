@@ -1,5 +1,6 @@
 package io.github.feydk.colorfall;
 
+import com.cavetale.core.struct.Vec3i;
 import com.cavetale.mytems.util.BlockColor;
 import com.winthier.creative.BuildWorld;
 import com.winthier.creative.file.Files;
@@ -8,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -31,7 +33,6 @@ import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
-import org.bukkit.metadata.MetadataValue;
 import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
 import org.joml.AxisAngle4f;
@@ -49,6 +50,7 @@ public final class GameMap {
     // A list of blocks that are removed (and then restored).
     private Set<BlockState> removedBlocksSolid = new HashSet<BlockState>();
     private Set<BlockState> removedBlocksUnsolid = new HashSet<BlockState>();
+    private final Map<Vec3i, BlockData> paintedBlocks = new LinkedHashMap<>();
     private Set<Point2D> processedChunks = new HashSet<Point2D>();
     private List<Location> spawnLocations = new ArrayList<Location>();
     private List<String> credits = new ArrayList<String>();
@@ -363,6 +365,7 @@ public final class GameMap {
     }
 
     public void randomizeBlocks() {
+        restorePaintedBlocks();
         replaceBlocks();
     }
 
@@ -464,24 +467,28 @@ public final class GameMap {
         }
     }
 
-    public void restoreBlocks(List<Block> paintedBlocks) {
+    public void restoreBlocks() {
         for (BlockState entry : removedBlocksSolid) {
             entry.update(true, false);
         }
         for (BlockState entry : removedBlocksUnsolid) {
             entry.update(true, false);
         }
-        restorePaintedBlocks(paintedBlocks);
+        restorePaintedBlocks();
     }
 
-    void restorePaintedBlocks(final List<Block> paintedBlocks) {
-        for (Block block : paintedBlocks) {
-            for (MetadataValue data : block.getMetadata("org-color")) {
-                if (data.getOwningPlugin() != game.getPlugin()) continue;
-                block.setBlockData((BlockData) data.value());
-                block.removeMetadata("org-color", game.getPlugin());
-                break;
-            }
+    boolean paintBlock(final Block block, final Color dyeColor) {
+        final BlockData original = block.getBlockData();
+        if (Color.fromBlockData(original) == dyeColor) return false;
+        final BlockData painted = dyeColor.stain(original);
+        paintedBlocks.putIfAbsent(Vec3i.of(block), original);
+        block.setBlockData(painted);
+        return true;
+    }
+
+    void restorePaintedBlocks() {
+        for (Map.Entry<Vec3i, BlockData> entry : paintedBlocks.entrySet()) {
+            entry.getKey().toBlock(world).setBlockData(entry.getValue());
         }
         paintedBlocks.clear();
     }

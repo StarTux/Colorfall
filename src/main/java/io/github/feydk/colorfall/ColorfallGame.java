@@ -44,7 +44,6 @@ import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import static com.cavetale.core.font.Unicode.tiny;
@@ -86,7 +85,6 @@ public final class ColorfallGame {
     protected long currentRoundDuration;
     protected boolean currentRoundRandomized;
     protected BlockData currentColor;
-    protected List<Block> paintedBlocks = new ArrayList<Block>();
     protected boolean obsolete = false;
     @Setter protected boolean test = false;
     protected long secondsLeft; // scoreboard
@@ -263,9 +261,10 @@ public final class ColorfallGame {
                 getGamePlayer(player).setSpectator();
                 player.playSound(player.getEyeLocation(), Sound.ENTITY_ENDER_DRAGON_DEATH, SoundCategory.MASTER, 1f, 1f);
             }
-            // Restore the map if this state was entered in the removing blocks round state.
             if (roundState == RoundState.REMOVING_BLOCKS) {
-                gameMap.restoreBlocks(paintedBlocks);
+                gameMap.restoreBlocks();
+            } else {
+                gameMap.restorePaintedBlocks();
             }
             // Map Vote
             MapReview.start(gameMap.getWorld(), gameMap.getBuildWorld()).remindAllOnce();
@@ -300,7 +299,6 @@ public final class ColorfallGame {
         switch (newState) {
             // We started a new round.
         case RUNNING:
-            paintedBlocks.clear();
             currentRound = null;
             currentRoundIdx++;
             setColorForRound();
@@ -365,7 +363,7 @@ public final class ColorfallGame {
             // Restore blocks.
         case RESTORING_BLOCKS:
             gameMap.removeEnderPearls();
-            gameMap.restoreBlocks(paintedBlocks);
+            gameMap.restoreBlocks();
             disallowPistons = false;
             break;
             // Round is over, wait for next round.
@@ -516,7 +514,6 @@ public final class ColorfallGame {
                     && roundTimeLeft + 40 >= Math.round(currentRoundDuration / 2)
                     && randomizeCooldown <= 0;
                 if (doRandomize) {
-                    gameMap.restorePaintedBlocks(paintedBlocks);
                     gameMap.randomizeBlocks();
                     currentRoundRandomized = true;
                     randomizeCooldown = 5 * 20;
@@ -658,7 +655,6 @@ public final class ColorfallGame {
             } else {
                 if (randomizeCooldown <= 0) {
                     randomizeCooldown = 5 * 20;
-                    gameMap.restorePaintedBlocks(paintedBlocks);
                     gameMap.randomizeBlocks();
                     itemInHand.subtract(1);
                     getGamePlayer(p).addRandomizer();
@@ -772,17 +768,7 @@ public final class ColorfallGame {
             // Dyes.
             Color dyeColor = Color.fromDyeMaterial(hand.getType());
             if (dyeColor != null && block != null && gameMap.isColoredBlock(block)) {
-                Color blockColor = Color.fromBlockData(block.getBlockData());
-                // Don't bother if block is already same color as the dye.
-                if (blockColor == dyeColor) {
-                    return true;
-                }
-                // Only register the original color once, in case a block is dyed multiple times.
-                if (!paintedBlocks.contains(block)) {
-                    block.setMetadata("org-color", new FixedMetadataValue(plugin, block.getBlockData()));
-                    paintedBlocks.add(block);
-                }
-                block.setBlockData(dyeColor.stain(block.getBlockData()));
+                if (!gameMap.paintBlock(block, dyeColor)) return true;
                 player.getWorld().playSound(block.getLocation(), Sound.ENTITY_SHEEP_SHEAR, SoundCategory.MASTER, 0.2f, 1f);
                 hand.subtract(1);
                 getGamePlayer(player).addDye();
