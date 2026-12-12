@@ -71,22 +71,19 @@ public final class ColorfallGame {
     protected long stateTicks;
     protected long roundTicks;
     protected long winTicks = -1;
-    protected boolean disallowRandomize;
     protected boolean disallowPistons;
     protected long randomizeCooldown = 0;
     protected String joinRandomStat;
     protected GameMap gameMap;
-    // Level config, sent from the framework.
-    protected boolean debug = false;
     // Debug stuff.
     protected final List<String> debugStrings = new ArrayList<>();
     protected boolean denyStart = false;
     protected boolean moreThanOnePlayed;
     protected GamePlayer winner;
     protected int currentRoundIdx;
-    protected Round currentRound;
+    private RoundBalancing balancing;
     protected long currentRoundDuration;
-    protected boolean currentRoundRandomized;
+    private boolean shufflePending;
     protected BlockData currentColor;
     private static final int MEMORY_TICKS = 100;
     private RoundVote vote;
@@ -132,16 +129,6 @@ public final class ColorfallGame {
         GamePlayer gp = gamePlayers.computeIfAbsent(player.getUniqueId(), u -> new GamePlayer(this, u));
         gp.setName(player.getName());
         return gp;
-    }
-
-    private Round getRound(final int round) {
-        if (currentRound == null) {
-            final Round template = plugin.getRounds().floorEntry(round).getValue();
-            currentRound = template.copy();
-            currentRound.setPvp(Math.random() * 100.0 < template.getPvpChance());
-            currentRound.setRandomize(Math.random() * 100.0 < template.getRandomizeChance());
-        }
-        return currentRound;
     }
 
     protected void tick() {
@@ -359,7 +346,7 @@ public final class ColorfallGame {
             if (!canPlay(player)) continue;
             final Block floor = player.getLocation().subtract(0, 0.05, 0).getBlock();
             if (!goldenBlocks.contains(floor) || !floor.getBlockData().equals(currentColor)) continue;
-            final ItemStack reward = currentRound.randomPowerup(gameMap);
+            final ItemStack reward = balancing.goldenReward().create(gameMap);
             givePowerup(player, reward);
             player.sendMessage(text("Golden Block! You earned a powerup.", GOLD));
             player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.5f);
@@ -425,7 +412,6 @@ public final class ColorfallGame {
         switch (newState) {
             // We started a new round.
         case RUNNING:
-            currentRound = null;
             currentRoundIdx++;
             specialRound = nextSpecialRound;
             nextSpecialRound = null;
@@ -436,18 +422,10 @@ public final class ColorfallGame {
             setColorForRound();
             // Randomize every round
             shuffleFloor();
-            currentRoundRandomized = false;
-            disallowRandomize = false;
-            Round round = getRound(currentRoundIdx);
-            currentRoundDuration = round.getDuration();
-            if (specialRound == SpecialRound.DISCO_FEVER) {
-                currentRoundDuration = Math.max(140L, currentRoundDuration);
-                round.setRandomize(false);
-                disallowRandomize = true;
-            }
+            balancing = new RoundBalancing(currentRoundIdx, specialRound);
+            currentRoundDuration = balancing.durationTicks();
+            shufflePending = balancing.rollShuffle();
             if (specialRound == SpecialRound.MEMORY) {
-                round.setRandomize(false);
-                disallowRandomize = true;
                 currentRoundDuration += MEMORY_TICKS;
                 bossBar.name(text("Memorize the colors!", GOLD));
             } else {
@@ -455,12 +433,6 @@ public final class ColorfallGame {
                 bossBar.name(text(target.niceName, target.toTextColor(), BOLD));
             }
             bossBar.progress(1f);
-            // If single player game not in debug mode, disable pvp.
-            if (!moreThanOnePlayed && !debug) {
-                world.setGameRule(GameRules.PVP, false);
-            } else {
-                world.setGameRule(GameRules.PVP, round.getPvp());
-            }
             // Do this again to make sure. It seems 1.9 changed this somehow.
             world.setWeatherDuration(Integer.MAX_VALUE);
             world.setStorm(false);
@@ -475,11 +447,8 @@ public final class ColorfallGame {
                     gp.addRound();
                     gp.setDiedThisRound(false);
                     // Hand out powerups.
-                    List<ItemStack> powerups = round.getDistributedPowerups(gameMap);
-                    if (specialRound == SpecialRound.JACKPOT) {
-                        powerups.addAll(powerups.stream().map(ItemStack::clone).toList());
-                    }
-                    for (ItemStack stack : powerups) {
+                    for (final Powerup powerup : balancing.rollDrops()) {
+                        final ItemStack stack = powerup.create(gameMap);
                         if (blocksIter.hasNext()) {
                             Block block = blocksIter.next();
                             Location location = block.getLocation().add(0.5, 1.01, 0.5);
@@ -506,7 +475,6 @@ public final class ColorfallGame {
             // Round time is over, remove blocks.
         case REMOVING_BLOCKS:
             gameMap.clearHighlightBlocks();
-            world.setGameRule(GameRules.PVP, false);
             if (specialRound == SpecialRound.MEMORY) gameMap.restorePaintedBlocks();
             awardGoldenBlocks();
             gameMap.removeBlocks(currentColor);
@@ -644,7 +612,6 @@ public final class ColorfallGame {
         World world = gameMap.getWorld();
         if (roundState == RoundState.RUNNING) tickSpecialRound();
         if (roundState == RoundState.RUNNING && roundTimeLeft % 20L == 0) {
-            Round round = getRound(currentRoundIdx);
             Color color = Color.fromBlockData(currentColor);
             if (specialRound == SpecialRound.MEMORY && roundTicks < MEMORY_TICKS) {
                 bossBar.name(text("Memorize! " + (MEMORY_TICKS - roundTicks) / 20, GOLD));
@@ -655,7 +622,6 @@ public final class ColorfallGame {
                                          ? 0.0f
                                          : (float) roundTimeLeft / (float) currentRoundDuration);
             long seconds = roundTimeLeft / 20;
-            if (seconds <= 3) disallowRandomize = true;
             for (Player player : getPresentPlayers()) {
                 // Countdown 3 seconds before round ends.
                 if (seconds > 0 && seconds <= 3 && (specialRound != SpecialRound.MEMORY || roundTicks > MEMORY_TICKS)) {
@@ -669,32 +635,25 @@ public final class ColorfallGame {
                     player.resetTitle();
                 }
             }
-            // Handle randomize events.
-            if (round.getRandomize() && !currentRoundRandomized) {
-                // Fire this about 2 seconds before we're half way through the round, but no later than 2 seconds after half way.
-                // Note: the 2 seconds works with 15 second rounds. Should probably be made more dynamic or configurable.
-                boolean doRandomize = roundTimeLeft - 40 <= Math.round(currentRoundDuration / 2)
-                    && roundTimeLeft + 40 >= Math.round(currentRoundDuration / 2)
-                    && randomizeCooldown <= 0;
-                if (doRandomize) {
-                    shuffleFloor();
-                    currentRoundRandomized = true;
-                    randomizeCooldown = 5 * 20;
-                    final Component title = textOfChildren(text("R", DARK_AQUA),
-                                                           text("a", DARK_PURPLE),
-                                                           text("n", GOLD),
-                                                           text("d", GREEN),
-                                                           text("o", AQUA),
-                                                           text("m", RED),
-                                                           text("i", WHITE),
-                                                           text("z", LIGHT_PURPLE),
-                                                           text("e", AQUA),
-                                                           text("d", GOLD),
-                                                           text("!", WHITE));
-                    for (Player player : getPresentPlayers()) {
-                        player.showTitle(Title.title(empty(), title));
-                        player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, SoundCategory.MASTER, 0.2f, 1f);
-                    }
+            // Check once per second, leaving at least three full seconds to react.
+            if (shufflePending && randomizeCooldown <= 0 && seconds > 3 && roundTimeLeft <= roundTicks + 20) {
+                shuffleFloor();
+                shufflePending = false;
+                randomizeCooldown = 5 * 20;
+                final Component title = textOfChildren(text("R", DARK_AQUA),
+                                                       text("a", DARK_PURPLE),
+                                                       text("n", GOLD),
+                                                       text("d", GREEN),
+                                                       text("o", AQUA),
+                                                       text("m", RED),
+                                                       text("i", WHITE),
+                                                       text("z", LIGHT_PURPLE),
+                                                       text("e", AQUA),
+                                                       text("d", GOLD),
+                                                       text("!", WHITE));
+                for (Player player : getPresentPlayers()) {
+                    player.showTitle(Title.title(empty(), title));
+                    player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, SoundCategory.MASTER, 0.2f, 1f);
                 }
             }
         }
@@ -865,9 +824,9 @@ public final class ColorfallGame {
             getGamePlayer(p).addClock();
             return true;
         } else if (itemInHand.getType() == Material.EMERALD) {
-            if (specialRound == SpecialRound.MEMORY || specialRound == SpecialRound.DISCO_FEVER) {
+            if (!balancing.allowsRandomizer()) {
                 p.sendMessage(text("Randomizers are disabled during " + specialRound.title + ".", RED));
-            } else if (disallowRandomize) {
+            } else if (currentRoundDuration - roundTicks <= 60) {
                 p.sendMessage(text(" " + "You can't use the randomizer this late in the round!", RED));
             } else {
                 if (randomizeCooldown <= 0) {
@@ -931,9 +890,6 @@ public final class ColorfallGame {
     }
 
     public void loadMap(final BuildWorld buildWorld, final World world) {
-        if (plugin.getRounds().floorEntry(1) == null) {
-            throw new IllegalStateException("No round configuration applies to round 1");
-        }
         world.setDifficulty(Difficulty.HARD);
         world.setGameRule(GameRules.PVP, false);
         world.setGameRule(GameRules.BLOCK_DROPS, false);

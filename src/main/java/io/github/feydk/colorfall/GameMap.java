@@ -417,14 +417,7 @@ public final class GameMap {
         }
         if (wrongColors.isEmpty()) wrongColors.add(correctColor); // failsafe
         Collections.shuffle(wrongColors);
-        // Calculate new color distribution.  There is always a
-        // certain number of correct colors plus some wrong colors.
-        double correctFraction = game.getPlugin().getSaveState().isEvent()
-            ? 0.25
-            : 0.5;
-        for (int i = 0; i < game.getCurrentRoundIdx(); i += 1) {
-            correctFraction *= 0.9;
-        }
+        final double correctFraction = RoundBalancing.safeFraction(game.getCurrentRoundIdx(), game.getPlugin().getSaveState().isEvent());
         final int correctColorCount = Math.min(numberOfBlocks, Math.max(game.goldenBlockCount(), (int) (numberOfBlocks * correctFraction)));
         final int wrongColorCount = numberOfBlocks - correctColorCount;
         game.getPlugin().getLogger().info("Correct Colors: "

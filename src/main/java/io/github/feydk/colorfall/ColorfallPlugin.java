@@ -14,16 +14,12 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.NavigableMap;
-import java.util.TreeMap;
 import java.util.UUID;
 import java.util.logging.Level;
 import lombok.Getter;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
-import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import static com.cavetale.afk.AFKPlugin.isAfk;
@@ -34,7 +30,6 @@ import static net.kyori.adventure.text.format.NamedTextColor.*;
 @Getter
 public final class ColorfallPlugin extends JavaPlugin {
     private static ColorfallPlugin instance;
-    protected final NavigableMap<Integer, Round> rounds = new TreeMap<>();
     protected final ColorfallAdminCommand colorfallAdminCommand = new ColorfallAdminCommand(this);
     protected final ColorfallCommand colorfallCommand = new ColorfallCommand(this);
     // Config stuff.
@@ -75,7 +70,6 @@ public final class ColorfallPlugin extends JavaPlugin {
         colorfallCommand.enable();
         reloadConfig();
         saveDefaultConfig();
-        saveResource("rounds.yml", false);
         loadConf();
         // Retiring the config value for now.
         Bukkit.getScheduler().runTaskTimer(this, this::tick, 1, 1);
@@ -111,35 +105,6 @@ public final class ColorfallPlugin extends JavaPlugin {
         startedDuration = getConfig().getInt("general.startedDuration");
         endDuration = getConfig().getInt("general.endDuration");
         lives = getConfig().getInt("general.lives");
-        loadRounds();
-    }
-
-    protected void loadRounds() {
-        rounds.clear();
-        ConfigurationSection config = YamlConfiguration.loadConfiguration(new File(getDataFolder(), "rounds.yml"));
-        // Load root config nodes from. Each root node is valid for rounds until a new root node is found.
-        for (String key : config.getKeys(false)) {
-            long roundDuration = config.getLong(key + ".duration") * 20;
-            double roundPvp = config.getDouble(key + ".pvp");
-            double roundRandomize = config.getDouble(key + ".randomize");
-            final ConfigurationSection roundPowerups = config.getConfigurationSection(key + ".powerups");
-            Round round = new Round();
-            round.setDuration(roundDuration);
-            round.setPvpChance(roundPvp);
-            round.setRandomizeChance(roundRandomize);
-            // Parse powerups.
-            if (roundPowerups != null) {
-                for (String powerupKey : roundPowerups.getKeys(false)) {
-                    final Powerup powerup = Powerup.fromKey(powerupKey);
-                    if (powerup == null) {
-                        getLogger().warning("Unknown powerup in round " + key + ": " + powerupKey);
-                        continue;
-                    }
-                    round.addPowerup(powerup, roundPowerups.getDouble(powerupKey));
-                }
-            }
-            rounds.put(Integer.parseInt(key), round);
-        }
     }
 
     public void stopGame(ColorfallGame game) {
