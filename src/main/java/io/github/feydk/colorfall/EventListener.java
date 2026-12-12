@@ -16,6 +16,7 @@ import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
+import org.bukkit.World;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
@@ -54,6 +55,10 @@ import static net.kyori.adventure.text.format.NamedTextColor.*;
 @RequiredArgsConstructor
 public final class EventListener implements Listener {
     private final ColorfallPlugin plugin;
+
+    private boolean isColorfallWorld(final World world) {
+        return world.equals(plugin.getLobbyWorld()) || ColorfallGame.in(world) != null;
+    }
 
     // Called whenever a player joins. This could be after a player disconnect during a game, for instance.
     @EventHandler
@@ -136,6 +141,7 @@ public final class EventListener implements Listener {
 
     @EventHandler
     public void onEntityDamage(EntityDamageEvent event) {
+        if (!isColorfallWorld(event.getEntity().getWorld())) return;
         if (event.getEntity() instanceof ArmorStand) {
             event.setCancelled(true);
             return;
@@ -146,6 +152,7 @@ public final class EventListener implements Listener {
         if (player.getWorld().equals(plugin.getLobbyWorld()) && event.getCause() == DamageCause.VOID) {
             event.setCancelled(true);
             Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (!player.isOnline() || !player.getWorld().equals(plugin.getLobbyWorld())) return;
                     player.teleport(plugin.getLobbyWorld().getSpawnLocation());
                     Players.reset(player);
                 });
@@ -192,15 +199,18 @@ public final class EventListener implements Listener {
 
     @EventHandler
     public void onFoodLevelChange(FoodLevelChangeEvent event) {
+        if (!isColorfallWorld(event.getEntity().getWorld())) return;
         event.setFoodLevel(20);
         Bukkit.getScheduler().runTask(plugin, () -> {
-                event.getEntity().setSaturation(20.0f);
+                if (isColorfallWorld(event.getEntity().getWorld())) {
+                    event.getEntity().setSaturation(20.0f);
+                }
             });
     }
 
     @EventHandler
     public void onBlockBreak(BlockBreakEvent event) {
-        if (event.getPlayer().getGameMode() != GameMode.CREATIVE) {
+        if (isColorfallWorld(event.getBlock().getWorld()) && event.getPlayer().getGameMode() != GameMode.CREATIVE) {
             event.setCancelled(true);
         }
     }
@@ -249,6 +259,7 @@ public final class EventListener implements Listener {
 
     @EventHandler
     public void onLeavesDecay(LeavesDecayEvent event) {
+        if (!isColorfallWorld(event.getBlock().getWorld())) return;
         event.setCancelled(true);
     }
 
@@ -281,17 +292,20 @@ public final class EventListener implements Listener {
 
     @EventHandler
     private void onBlockExplode(BlockExplodeEvent event) {
+        if (!isColorfallWorld(event.getBlock().getWorld())) return;
         event.blockList().clear();
         event.setCancelled(true);
     }
 
     @EventHandler
     private void onHangingBreak(HangingBreakEvent event) {
+        if (!isColorfallWorld(event.getEntity().getWorld())) return;
         event.setCancelled(true);
     }
 
     @EventHandler
     private void onPlayerArmorStandManipulate(PlayerArmorStandManipulateEvent event) {
+        if (!isColorfallWorld(event.getRightClicked().getWorld())) return;
         event.setCancelled(true);
     }
 
@@ -302,6 +316,7 @@ public final class EventListener implements Listener {
             game.onPlayerHud(event);
             return;
         }
+        if (!event.getPlayer().getWorld().equals(plugin.getLobbyWorld())) return;
         final List<Component> lines = new ArrayList<>();
         lines.add(plugin.TITLE);
         if (plugin.saveState.event) {
@@ -315,11 +330,13 @@ public final class EventListener implements Listener {
      */
     @EventHandler(ignoreCancelled = false, priority = EventPriority.LOWEST)
     private void onEntityChangeBlock(EntityChangeBlockEvent event) {
+        if (!isColorfallWorld(event.getBlock().getWorld())) return;
         event.setCancelled(true);
     }
 
     @EventHandler
     private void onEntitySpawn(EntitySpawnEvent event) {
+        if (!isColorfallWorld(event.getEntity().getWorld())) return;
         if (event.getEntity().getType() == EntityType.FALLING_BLOCK) {
             event.setCancelled(true);
         }
