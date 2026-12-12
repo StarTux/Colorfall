@@ -1,19 +1,16 @@
 general:
   # Default map path to game world, if one isn't sent from the framework.
   defaultMapPath: '/home/creative/minecraft/worlds/Colorhunt/'
-  # How many chunks in each direction (starting from the center of the map) that should be scanned for signs and map blocks.
-  # In other words, should be high enough to contain the entire map.
-  chunkRadius: 5
   # How many seconds a player is allowed to be disconnected before being kicked from the game.
   disconnectLimit: 10
   # Duration of WAIT_FOR_PLAYERS stage (where players can join the game).
-  waitForPlayersDuration: 600
+  waitForPlayersDuration: 60
   # Duration of COUNTDOWN_TO_START stage.
-  countdownToStartDuration: 5
+  countdownToStartDuration: 10
   # Duration of the STARTED stage, which is the stage with the actual game play. If set to 0, there is no limit (recommended).
-  startedDuration: 0
+  startedDuration: 1200
   # Duration of the END stage.
-  endDuration: 30
+  endDuration: 60
   # Number of lives players should start with.
   lives: 3
 
@@ -37,7 +34,6 @@ maps:
 - Clouds
 - Colorfalloween
 - LiftOff
-- CFDupp
 - Trip
 - ACM
 - Starfall
@@ -46,11 +42,68 @@ maps:
 - Pretzel
 - akvalentine
 - lightsabers
-- HomeSweetHome_the_end
+#- HomeSweetHome_the_end
 - Honeycomb
 - nomap
-- Pizza
+#- Pizza
 - Silo_the_end
 - Breakfast
 - CheeseCF
-- SimplyColorfall
+- SimplyColorfall # Igloos
+- tixzeeri-001
+- tixzeeri-003
+- tixzeeri-005 # Solarfall
+- glasspaladin-002
+#- sleepysoul__-001 # UFO, broken
+- spirit
+- piggythebacon-001
+- technologysam-002 # Pizza
+#- johnnyananke-001 # EasterWeen, broken
+- tixzeeri-006 # Snowflake-ish map
+- kungfoomaster4-001 # NerD
+- sleepysoul__-002 # Frying pan
+- pootypeanut-001 # Cookie stack
+- ohsophiee-001 # wool rainbow with signs
+# July 5
+- starwar77-001 # Rails, redstone and lava
+- glowdestroyer19-001 # grass and palm trees
+- crazywolf89-001 # Atom
+- cooljeff678-001 # Cats with watering bowl
+- starwar77-002 # The UFO
+# July 25
+- poggerism-001 # Pirate ship
+# August 17
+- pupdog4life-001 # Ice Cream!
+#- cooljeff678-004 # Ores mine TOO LONG
+# Decemper 2021
+- lord_sheep-006 # Snow and Ice
+- pup2009pup-001 # Floating Mines
+- ijustleyxo-001 # Magenta Fire UFO
+- amiral_suisse-001 # End Stone + Portal
+- shamkniv-001 # Floating Biome Variety Biomes
+# Feburary 2022
+- lord_sheep-007 # Colorrings
+# August 2022
+- lynk_hero-006 # Quartz tower
+# November 2022
+- shirokew-002 # Ying Yang
+# April 2023
+- lord_sheep-013 # Ellipse
+- lord_sheep-014 # ColorFALL
+# 
+- lynk_hero-017
+- lynk_hero-020
+#
+- lynk_hero-024 # Aquatic Temple
+- lynk_hero-034 # A_Map
+# July 2023
+- lord_sheep-024 # End rod globe
+- juzzy1881-001 # Crane game
+- mastermole789-003 # Cross shaped trees
+- muffin1278-002 # Diabolical Parkour 
+- _glow__-001 # Floating biomes
+- _glow__-002 # CastleFall
+- mastermole789-004 # Quartz circles
+- glowdestroyer19-004 # Opposites
+- _glow__-003 # Suns Orbit
+- eventhorizoncf # Spiritus
