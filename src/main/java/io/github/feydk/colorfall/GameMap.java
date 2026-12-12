@@ -349,7 +349,7 @@ public final class GameMap {
     private void findBlocksToBeReplaced(int x, int z) {
         Chunk chunk = world.getChunkAt(x, z);
         for (int cx = 0; cx < 16; cx++) {
-            for (int cy = 0; cy < 256; cy++) {
+            for (int cy = world.getMinHeight(); cy < world.getMaxHeight(); cy++) {
                 for (int cz = 0; cz < 16; cz++) {
                     Block b = chunk.getBlock(cx, cy, cz);
                     // Check if b (a block in the chunk) is the same type as any of the colored blocks that needs to be replaced and add it to the list if so.
@@ -435,7 +435,7 @@ public final class GameMap {
         for (Point2D point : processedChunks) {
             Chunk chunk = world.getChunkAt((int) point.getX(), (int) point.getY());
             for (int cx = 0; cx < 16; cx++) {
-                for (int cy = 0; cy < 256; cy++) {
+                for (int cy = world.getMinHeight(); cy < world.getMaxHeight(); cy++) {
                     // Do this twice; first time for unsolid blocks, second time for solid blocks.
                     for (int cz = 0; cz < 16; cz++) {
                         Block b = chunk.getBlock(cx, cy, cz);
