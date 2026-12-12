@@ -14,11 +14,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import lombok.Getter;
-import lombok.Value;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Chunk;
+import org.bukkit.ChunkSnapshot;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -52,7 +53,9 @@ public final class GameMap {
     private final List<BlockState> removedBlocksSolid = new ArrayList<>();
     private final List<BlockState> removedBlocksUnsolid = new ArrayList<>();
     private final Map<Vec3i, BlockData> paintedBlocks = new LinkedHashMap<>();
-    private Set<Point2D> processedChunks = new HashSet<Point2D>();
+    private final List<CompletableFuture<Chunk>> loadingChunks = new ArrayList<>();
+    private int chunksCheckedForSigns;
+    private int indexedChunks;
     private List<Location> spawnLocations = new ArrayList<Location>();
     private List<String> credits = new ArrayList<String>();
     private int time;
@@ -205,20 +208,43 @@ public final class GameMap {
         return spawnLocations.get(i);
     }
 
-    public void process() {
-        info("Processing...");
-        Chunk startingChunk = world.getSpawnLocation().getChunk();
-        int cx = startingChunk.getX();
-        int cz = startingChunk.getZ();
-        // Crawl the map in a <chunkRadius> chunk radius in all directions.
-        for (int dx = -chunkRadius; dx <= chunkRadius; dx++) {
-            for (int dz = -chunkRadius; dz <= chunkRadius; dz++) {
-                int x = cx + dx;
-                int z = cz + dz;
-                // Find signs to register the blocks used in the map.
-                findChunkSigns(x, z);
+    // Keep a small window of chunk requests in flight. All world edits run on the server thread.
+    boolean process(final long deadline) {
+        final Location spawn = world.getSpawnLocation();
+        final int width = chunkRadius * 2 + 1;
+        final int count = width * width;
+        while (chunksCheckedForSigns < count) {
+            while (loadingChunks.size() < Math.min(count, chunksCheckedForSigns + 16)) {
+                final int index = loadingChunks.size();
+                final int x = (spawn.getBlockX() >> 4) + index / width - chunkRadius;
+                final int z = (spawn.getBlockZ() >> 4) + index % width - chunkRadius;
+                loadingChunks.add(world.getChunkAtAsync(x, z));
             }
+            final CompletableFuture<Chunk> future = loadingChunks.get(chunksCheckedForSigns);
+            if (!future.isDone()) return false;
+            findChunkSigns(future.join());
+            chunksCheckedForSigns++;
+            if (chunksCheckedForSigns == count) determineBoundaries();
+            if (System.nanoTime() >= deadline) return false;
         }
+        // All signs must be resolved before indexing the first chunk.
+        while (indexedChunks < count) {
+            indexArenaBlocks(loadingChunks.get(indexedChunks).join());
+            indexedChunks++;
+            if (System.nanoTime() >= deadline) return false;
+        }
+        loadingChunks.clear();
+        info("Done processing:"
+             + " [block]=" + coloredBlocks.size()
+             + " [color]=" + colorPool.size()
+             + " [spawn]=" + spawnLocations.size()
+             + " [boundary]=" + boundaries.size()
+             + " [credits]=" + creditSignsFound
+             + " [time]=" + timeSignsFound);
+        return true;
+    }
+
+    private void determineBoundaries() {
         // Determine boundaries.
         if (boundaries.size() == 2) {
             Location b1 = boundaries.get(0);
@@ -245,26 +271,9 @@ public final class GameMap {
                 maxZ = b2.getZ() + 1.0;
             }
         }
-        // Boundary and color signs must be resolved before indexing the arena.
-        for (Point2D point : processedChunks) {
-            indexArenaBlocks(world.getChunkAt(point.x, point.y));
-        }
-        info("Done processing:"
-             + " [block]=" + coloredBlocks.size()
-             + " [color]=" + colorPool.size()
-             + " [spawn]=" + spawnLocations.size()
-             + " [boundary]=" + boundaries.size()
-             + " [credits]=" + creditSignsFound
-             + " [time]=" + timeSignsFound);
     }
 
-    // Searches a chunk for map configuration signs.
-    private void findChunkSigns(int x, int z) {
-        Point2D cc = new Point2D(x, z);
-        if (processedChunks.contains(cc)) return;
-        processedChunks.add(cc);
-        // Process the chunk.
-        Chunk chunk = world.getChunkAt(x, z);
+    private void findChunkSigns(final Chunk chunk) {
         chunk.addPluginChunkTicket(game.getPlugin());
         for (BlockState state : chunk.getTileEntities()) {
             if (state instanceof Sign) {
@@ -349,16 +358,21 @@ public final class GameMap {
     private void indexArenaBlocks(final Chunk chunk) {
         final int minHeight = world.getMinHeight();
         final int maxHeight = world.getMaxHeight();
-        for (int x = 0; x < 16; x++) {
-            for (int y = minHeight; y < maxHeight; y++) {
-                for (int z = 0; z < 16; z++) {
-                    final Block block = chunk.getBlock(x, y, z);
-                    if (block.getType().isAir()) continue;
-                    if (coloredBlocks.contains(block.getBlockData())) {
-                        replacedBlocks.add(block);
-                    }
-                    if (isBlockWithinCuboid(block)) {
-                        removalCandidates.add(block);
+        final ChunkSnapshot snapshot = chunk.getChunkSnapshot(false, false, false, false);
+        for (int baseY = minHeight; baseY < maxHeight; baseY += 16) {
+            // Paper indexes snapshot sections relative to the world's minimum height.
+            if (snapshot.isSectionEmpty((baseY - minHeight) >> 4)) continue;
+            for (int y = baseY; y < baseY + 16; y++) {
+                for (int x = 0; x < 16; x++) {
+                    for (int z = 0; z < 16; z++) {
+                        if (snapshot.getBlockType(x, y, z).isAir()) continue;
+                        final Block block = chunk.getBlock(x, y, z);
+                        if (coloredBlocks.contains(block.getBlockData())) {
+                            replacedBlocks.add(block);
+                        }
+                        if (isBlockWithinCuboid(block)) {
+                            removalCandidates.add(block);
+                        }
                     }
                 }
             }
@@ -518,10 +532,4 @@ public final class GameMap {
         }
         Files.deleteWorld(world);
     }
-}
-
-@Value
-class Point2D {
-    public final int x;
-    public final int y;
 }

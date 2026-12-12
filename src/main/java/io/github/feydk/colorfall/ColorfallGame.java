@@ -725,7 +725,10 @@ public final class ColorfallGame {
         WorldBorder worldBorder = world.getWorldBorder();
         worldBorder.setSize(8192);
         this.gameMap = new GameMap(this, buildWorld, world);
-        gameMap.process();
+    }
+
+    void finishLoading() {
+        final World world = gameMap.getWorld();
         if (gameMap.getColorPool().stream().map(Color::fromBlockData).distinct().count() < 2) {
             throw new IllegalArgumentException("The map needs at least two distinct [COLOR] blocks");
         }

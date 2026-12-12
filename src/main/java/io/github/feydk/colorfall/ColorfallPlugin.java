@@ -9,12 +9,14 @@ import com.winthier.creative.BuildWorld;
 import com.winthier.creative.file.Files;
 import com.winthier.creative.vote.MapVote;
 import java.io.File;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.TreeMap;
+import java.util.UUID;
 import java.util.logging.Level;
 import lombok.Getter;
 import net.kyori.adventure.text.Component;
@@ -42,6 +44,8 @@ public final class ColorfallPlugin extends JavaPlugin {
     protected int endDuration;
     protected int lives;
     //
+    private record PendingGame(ColorfallGame game, List<UUID> players, int minimumPlayers) { }
+    private final ArrayDeque<PendingGame> pendingGames = new ArrayDeque<>();
     private final List<ColorfallGame> games = new ArrayList<>();
     protected SaveState saveState;
     protected List<Highscore> highscore = List.of();
@@ -84,6 +88,9 @@ public final class ColorfallPlugin extends JavaPlugin {
     public void onDisable() {
         MapVote.stop(MinigameMatchType.COLORFALL);
         if (saveState != null) save();
+        while (!pendingGames.isEmpty()) {
+            pendingGames.remove().game().cleanUpMap();
+        }
         for (ColorfallGame game : List.copyOf(games)) {
             stopGame(game);
         }
@@ -155,6 +162,9 @@ public final class ColorfallPlugin extends JavaPlugin {
                 }
             }
         }
+        if (!pendingGames.isEmpty()) {
+            prepareGame(pendingGames.remove());
+        }
         scheduleMapVote();
     }
 
@@ -163,6 +173,7 @@ public final class ColorfallPlugin extends JavaPlugin {
             MapVote.stop(MinigameMatchType.COLORFALL);
             return;
         }
+        if (!pendingGames.isEmpty()) return;
         int availablePlayers = 0;
         for (Player player : getLobbyWorld().getPlayers()) {
             if (isAfk(player)) continue;
@@ -187,13 +198,13 @@ public final class ColorfallPlugin extends JavaPlugin {
                             }
                             final BuildWorld buildWorld = result.getBuildWorldWinner();
                             final World world = result.getLocalWorldCopy();
-                            startGame(buildWorld, world, players, false);
+                            startGame(buildWorld, world, players, false, 2);
                         });
                 });
         }
     }
 
-    void startGame(final BuildWorld buildWorld, final World world, final List<Player> players, final boolean test) {
+    void startGame(final BuildWorld buildWorld, final World world, final List<Player> players, final boolean test, final int minimumPlayers) {
         if (!isEnabled()) {
             Files.deleteWorld(world);
             return;
@@ -202,20 +213,48 @@ public final class ColorfallPlugin extends JavaPlugin {
         try {
             game.loadMap(buildWorld, world);
             game.setTest(test);
+            pendingGames.add(new PendingGame(game, players.stream().map(Player::getUniqueId).toList(), minimumPlayers));
+        } catch (RuntimeException exception) {
+            failStart(game, buildWorld, world, players, exception);
+        }
+    }
+
+    private void prepareGame(final PendingGame pending) {
+        final ColorfallGame game = pending.game();
+        final GameMap map = game.getGameMap();
+        final List<Player> players = pending.players().stream()
+            .map(Bukkit::getPlayer)
+            .filter(player -> player != null && player.getWorld().equals(getLobbyWorld()))
+            .toList();
+        if (players.size() < pending.minimumPlayers()) {
+            game.cleanUpMap();
+            return;
+        }
+        try {
+            if (!map.process(System.nanoTime() + 4_000_000L)) {
+                pendingGames.add(pending);
+                return;
+            }
+            game.finishLoading();
             games.add(game);
             game.bringPlayers(players);
             game.setState(GameState.COUNTDOWN_TO_START);
         } catch (RuntimeException exception) {
-            getLogger().log(Level.SEVERE, "Could not start Colorfall on " + buildWorld.getPath(), exception);
-            games.remove(game);
-            if (game.getGameMap() != null) {
-                game.cleanUpMap();
-            } else {
-                Files.deleteWorld(world);
-            }
-            for (Player player : players) {
-                player.sendMessage(Component.text("Could not start Colorfall on " + buildWorld.getName()));
-            }
+            failStart(game, map.getBuildWorld(), map.getWorld(), players, exception);
+        }
+    }
+
+    private void failStart(final ColorfallGame game, final BuildWorld buildWorld, final World world,
+                           final List<Player> players, final RuntimeException exception) {
+        getLogger().log(Level.SEVERE, "Could not start Colorfall on " + buildWorld.getPath(), exception);
+        games.remove(game);
+        if (game.getGameMap() != null) {
+            game.cleanUpMap();
+        } else {
+            Files.deleteWorld(world);
+        }
+        for (Player player : players) {
+            player.sendMessage(Component.text("Could not start Colorfall on " + buildWorld.getName()));
         }
     }
 

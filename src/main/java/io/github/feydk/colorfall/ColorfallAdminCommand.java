@@ -87,7 +87,7 @@ public final class ColorfallAdminCommand extends AbstractCommand<ColorfallPlugin
             throw new CommandWarn("Unconfirmed map: " + buildWorld.getName());
         }
         player.sendMessage(text("Loading map: " + buildWorld.getName(), YELLOW));
-        buildWorld.makeLocalCopyAsync(world -> plugin.startGame(buildWorld, world, plugin.getLobbyWorld().getPlayers(), false));
+        buildWorld.makeLocalCopyAsync(world -> plugin.startGame(buildWorld, world, plugin.getLobbyWorld().getPlayers(), false, 1));
         return true;
     }
 
@@ -101,7 +101,7 @@ public final class ColorfallAdminCommand extends AbstractCommand<ColorfallPlugin
             throw new CommandWarn("Not a Colorfall map: " + buildWorld.getName());
         }
         player.sendMessage(text("Loading map: " + buildWorld.getName(), YELLOW));
-        buildWorld.makeLocalCopyAsync(world -> plugin.startGame(buildWorld, world, plugin.getLobbyWorld().getPlayers(), true));
+        buildWorld.makeLocalCopyAsync(world -> plugin.startGame(buildWorld, world, plugin.getLobbyWorld().getPlayers(), true, 1));
         return true;
     }
 
