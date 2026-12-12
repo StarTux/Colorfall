@@ -6,6 +6,7 @@ import com.cavetale.fam.trophy.Highscore;
 import com.cavetale.mytems.util.BlockColor;
 import com.cavetale.server.ServerPlugin;
 import com.winthier.creative.BuildWorld;
+import com.winthier.creative.file.Files;
 import com.winthier.creative.vote.MapVote;
 import java.io.File;
 import java.util.ArrayList;
@@ -210,13 +211,31 @@ public final class ColorfallPlugin extends JavaPlugin {
                             }
                             final BuildWorld buildWorld = result.getBuildWorldWinner();
                             final World world = result.getLocalWorldCopy();
-                            final ColorfallGame game = new ColorfallGame(this);
-                            game.loadMap(buildWorld, world);
-                            games.add(game);
-                            game.bringPlayers(players);
-                            game.setState(GameState.COUNTDOWN_TO_START);
+                            startGame(buildWorld, world, players, false);
                         });
                 });
+        }
+    }
+
+    void startGame(final BuildWorld buildWorld, final World world, final List<Player> players, final boolean test) {
+        final ColorfallGame game = new ColorfallGame(this);
+        try {
+            game.loadMap(buildWorld, world);
+            game.setTest(test);
+            games.add(game);
+            game.bringPlayers(players);
+            game.setState(GameState.COUNTDOWN_TO_START);
+        } catch (RuntimeException exception) {
+            getLogger().log(Level.SEVERE, "Could not start Colorfall on " + buildWorld.getPath(), exception);
+            games.remove(game);
+            if (game.getGameMap() != null) {
+                game.cleanUpMap();
+            } else {
+                Files.deleteWorld(world);
+            }
+            for (Player player : players) {
+                player.sendMessage(Component.text("Could not start Colorfall on " + buildWorld.getName()));
+            }
         }
     }
 

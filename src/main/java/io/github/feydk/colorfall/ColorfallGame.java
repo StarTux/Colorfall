@@ -19,6 +19,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
@@ -436,13 +437,10 @@ public final class ColorfallGame {
     }
 
     private void setColorForRound() {
-        BlockData pick;
-        // Pick a color for this round. Which has to be different than the one from the previous round.
-        do {
-            pick = gameMap.getRandomFromColorPool();
-            // do nothing
-        } while (pick.equals(currentColor));
-        currentColor = pick;
+        final List<BlockData> choices = gameMap.getColorPool().stream()
+            .filter(color -> !color.equals(currentColor))
+            .toList();
+        currentColor = choices.get(ThreadLocalRandom.current().nextInt(choices.size()));
     }
 
     private GameState tickState(GameState theState) {
@@ -767,6 +765,15 @@ public final class ColorfallGame {
         worldBorder.setSize(8192);
         this.gameMap = new GameMap(this, buildWorld, world);
         gameMap.process();
+        if (gameMap.getColorPool().stream().distinct().count() < 2) {
+            throw new IllegalArgumentException("The map needs at least two distinct [COLOR] blocks");
+        }
+        if (gameMap.getReplacedBlocks().isEmpty()) {
+            throw new IllegalArgumentException("No [BLOCK] tiles found");
+        }
+        if (gameMap.getBoundaries().size() == 1 || gameMap.getBoundaries().size() > 2) {
+            throw new IllegalArgumentException("The map needs zero or two [BOUNDARY] signs");
+        }
         setColorForRound();
         gameMap.randomizeBlocks();
         if (gameMap.getStartingTime() == -1) {
