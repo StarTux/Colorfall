@@ -309,7 +309,7 @@ public final class ColorfallGame {
             setColorForRound();
             // Randomize every round
             gameMap.randomizeBlocks();
-            currentRoundRandomized = true;
+            currentRoundRandomized = false;
             disallowRandomize = false;
             Round round = getRound(currentRoundIdx);
             currentRoundDuration = round.getDuration();
@@ -523,6 +523,7 @@ public final class ColorfallGame {
                     && roundTimeLeft + 40 >= Math.round(currentRoundDuration / 2)
                     && randomizeCooldown <= 0;
                 if (doRandomize) {
+                    gameMap.restorePaintedBlocks(paintedBlocks);
                     gameMap.randomizeBlocks();
                     currentRoundRandomized = true;
                     randomizeCooldown = 5 * 20;
@@ -664,6 +665,7 @@ public final class ColorfallGame {
             } else {
                 if (randomizeCooldown <= 0) {
                     randomizeCooldown = 5 * 20;
+                    gameMap.restorePaintedBlocks(paintedBlocks);
                     gameMap.randomizeBlocks();
                     itemInHand.subtract(1);
                     getGamePlayer(p).addRandomizer();

@@ -473,16 +473,19 @@ public final class GameMap {
         for (BlockState entry : removedBlocksUnsolid) {
             entry.update(true, false);
         }
-        // If any blocks were painted by players, restore their original color.
-        if (paintedBlocks.size() > 0) {
-            for (Block b : paintedBlocks) {
-                List<MetadataValue> data = b.getMetadata("org-color");
-                if (data != null && data.size() > 0) {
-                    b.setBlockData((BlockData) data.get(0).value());
-                    b.removeMetadata("org-color", game.getPlugin());
-                }
+        restorePaintedBlocks(paintedBlocks);
+    }
+
+    void restorePaintedBlocks(final List<Block> paintedBlocks) {
+        for (Block block : paintedBlocks) {
+            for (MetadataValue data : block.getMetadata("org-color")) {
+                if (data.getOwningPlugin() != game.getPlugin()) continue;
+                block.setBlockData((BlockData) data.value());
+                block.removeMetadata("org-color", game.getPlugin());
+                break;
             }
         }
+        paintedBlocks.clear();
     }
 
     public boolean isBlockWithinCuboid(Block b) {
