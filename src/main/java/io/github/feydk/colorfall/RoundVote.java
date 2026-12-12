@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
-import lombok.RequiredArgsConstructor;
 import net.kyori.adventure.text.event.ClickCallback;
 import net.kyori.adventure.text.event.ClickEvent;
 import org.bukkit.Sound;
@@ -22,10 +21,18 @@ import static net.kyori.adventure.text.Component.text;
 import static net.kyori.adventure.text.Component.textOfChildren;
 import static net.kyori.adventure.text.format.NamedTextColor.*;
 
-@RequiredArgsConstructor
 final class RoundVote {
     private final int round;
     private final Map<UUID, SpecialRound> votes = new HashMap<>();
+    private final List<SpecialRound> choices;
+
+    RoundVote(final int round, final SpecialRound previous) {
+        this.round = round;
+        final List<SpecialRound> pool = new ArrayList<>(List.of(SpecialRound.values()));
+        pool.remove(previous);
+        Collections.shuffle(pool);
+        choices = List.copyOf(pool.subList(0, 3));
+    }
 
     void invite(final Player player) {
         player.sendMessage(text("Vote for round " + round + "! [Click to vote]", GOLD)
@@ -35,7 +42,7 @@ final class RoundVote {
 
     void open(final Player player) {
         final List<ActionButton> buttons = new ArrayList<>();
-        for (final SpecialRound rule : SpecialRound.values()) {
+        for (final SpecialRound rule : choices) {
             final boolean selected = votes.get(player.getUniqueId()) == rule;
             buttons.add(ActionButton.builder(textOfChildren(rule.icon.component, space(), text(rule.title, selected ? GREEN : WHITE)))
                         .tooltip(text(rule.description))
@@ -69,7 +76,7 @@ final class RoundVote {
     SpecialRound winner() {
         final List<SpecialRound> leaders = new ArrayList<>();
         int best = 0;
-        for (final SpecialRound rule : SpecialRound.values()) {
+        for (final SpecialRound rule : choices) {
             final int count = Collections.frequency(votes.values(), rule);
             if (count < best) continue;
             if (count > best) leaders.clear();

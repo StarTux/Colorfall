@@ -425,7 +425,7 @@ public final class GameMap {
         for (int i = 0; i < game.getCurrentRoundIdx(); i += 1) {
             correctFraction *= 0.9;
         }
-        final int correctColorCount = Math.max(1, (int) ((double) numberOfBlocks * correctFraction));
+        final int correctColorCount = Math.min(numberOfBlocks, Math.max(game.goldenBlockCount(), (int) (numberOfBlocks * correctFraction)));
         final int wrongColorCount = numberOfBlocks - correctColorCount;
         game.getPlugin().getLogger().info("Correct Colors: "
                                           + Math.round(correctFraction * 100.0) + "% "

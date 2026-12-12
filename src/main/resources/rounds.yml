@@ -2,7 +2,7 @@
 # duration: in seconds
 # pvp: chance of pvp being enabled
 # randomize: chance of a randomize event occurring during the round
-# powerups: Feather, EnderPearl, SpecialDye, SpecialClock, Snowballs, Randomizer
+# powerups: Magnet, Anchor, Feather, EnderPearl, SpecialDye, SpecialClock, Snowballs, Randomizer
 
 # Each preset applies from its round number until the next preset.
 
@@ -13,6 +13,8 @@
   powerups:
     EnderPearl: 5
     Feather: 10
+    Magnet: 5
+    Anchor: 10
     SpecialDye: 10
     SpecialClock: 5
     Snowballs: 3
@@ -24,6 +26,8 @@
   powerups:
     EnderPearl: 10
     Feather: 10
+    Magnet: 5
+    Anchor: 10
     SpecialDye: 15
     SpecialClock: 5
     Snowballs: 5
@@ -35,6 +39,8 @@
   powerups:
     EnderPearl: 20
     Feather: 10
+    Magnet: 5
+    Anchor: 10
     SpecialDye: 30
     SpecialClock: 10
     Snowballs: 10
@@ -46,6 +52,8 @@
   powerups:
     EnderPearl: 30
     Feather: 10
+    Magnet: 5
+    Anchor: 10
     SpecialDye: 40
     SpecialClock: 20
     Snowballs: 20
@@ -57,6 +65,8 @@
   powerups:
     EnderPearl: 30
     Feather: 10
+    Magnet: 5
+    Anchor: 10
     SpecialDye: 30
     SpecialClock: 20
     Snowballs: 30
@@ -68,6 +78,8 @@
   powerups:
     EnderPearl: 10
     Feather: 10
+    Magnet: 5
+    Anchor: 10
     SpecialDye: 0
     SpecialClock: 0
     Snowballs: 50
@@ -79,6 +91,8 @@
   powerups:
     EnderPearl: 10
     Feather: 10
+    Magnet: 5
+    Anchor: 10
     SpecialDye: 0
     SpecialClock: 0
     Snowballs: 80
@@ -90,6 +104,8 @@
   powerups:
     EnderPearl: 10
     Feather: 10
+    Magnet: 5
+    Anchor: 10
     SpecialDye: 0
     SpecialClock: 0
     Snowballs: 80

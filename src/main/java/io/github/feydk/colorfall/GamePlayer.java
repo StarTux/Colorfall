@@ -27,6 +27,7 @@ public final class GamePlayer {
     protected boolean diedThisRound = false;
     protected Location spawnLocation;
     private boolean countdownLocked;
+    private long anchorUntil;
     // Player stats and highscore stuff.
     protected boolean winner = false;
     protected Date startTime;

@@ -19,6 +19,8 @@ import static net.kyori.adventure.text.format.TextDecoration.ITALIC;
 @Getter
 @RequiredArgsConstructor
 public enum Powerup {
+    MAGNET("Magnet"),
+    ANCHOR("Anchor"),
     FEATHER("Feather"),
     ENDER_PEARL("EnderPearl"),
     SPECIAL_DYE("SpecialDye"),
@@ -41,6 +43,12 @@ public enum Powerup {
 
     public ItemStack create(final GameMap map) {
         return switch (this) {
+        case MAGNET -> decorate(ItemStack.of(Material.IRON_NUGGET), Mytems.MAGNET, text("Magnet"),
+                                List.of(text("Right-click to pull players", DARK_AQUA),
+                                        text("within 8 blocks toward you.", DARK_AQUA)));
+        case ANCHOR -> decorate(ItemStack.of(Material.IRON_INGOT), Mytems.FLAME_SHIELD, text("Anchor"),
+                                List.of(text("Right-click to resist knockback", DARK_AQUA),
+                                        text("and magnets for 5 seconds.", DARK_AQUA)));
         case FEATHER -> decorate(ItemStack.of(Material.FEATHER), Mytems.EAGLE, text("Feather"),
                                  List.of(text("Right-click in midair to jump", DARK_AQUA),
                                          text("up and forward, even while falling.", DARK_AQUA)));

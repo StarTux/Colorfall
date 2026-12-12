@@ -7,6 +7,7 @@ import com.cavetale.fam.trophy.Highscore;
 import com.cavetale.mytems.item.trophy.TrophyCategory;
 import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
 import io.github.feydk.colorfall.util.Players;
+import io.papermc.paper.event.entity.EntityKnockbackEvent;
 import io.papermc.paper.event.player.AsyncPlayerSpawnLocationEvent;
 import java.util.ArrayList;
 import java.util.List;
@@ -168,6 +169,13 @@ public final class EventListener implements Listener {
         player.setHealth(20);
     }
 
+    @EventHandler(ignoreCancelled = true)
+    public void onKnockback(final EntityKnockbackEvent event) {
+        if (!(event.getEntity() instanceof Player player)) return;
+        final ColorfallGame game = ColorfallGame.in(player.getWorld());
+        if (game != null && game.isAnchored(player)) event.setCancelled(true);
+    }
+
     @EventHandler
     public void onEntityDamage(EntityDamageEvent event) {
         if (!isColorfallWorld(event.getEntity().getWorld())) return;
@@ -319,6 +327,11 @@ public final class EventListener implements Listener {
         if (!(event.getHitEntity() instanceof Player victim)) return;
         event.setCancelled(true);
         if (game.getRoundState() != RoundState.RUNNING) return;
+        if (game.isAnchored(victim)) {
+            proj.remove();
+            victim.playSound(victim.getLocation(), Sound.ITEM_SHIELD_BLOCK, 1f, 1f);
+            return;
+        }
         Vector velo = proj.getVelocity().normalize().setY(0);
         if (velo.length() < 0.01) return;
         velo = velo.setY(0.25).normalize();
