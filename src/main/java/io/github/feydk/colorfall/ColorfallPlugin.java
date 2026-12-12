@@ -132,13 +132,11 @@ public final class ColorfallPlugin extends JavaPlugin {
         for (String key : config.getKeys(false)) {
             long roundDuration = config.getLong(key + ".duration") * 20;
             double roundPvp = config.getDouble(key + ".pvp");
-            boolean collision = config.getBoolean(key + ".collision");
             double roundRandomize = config.getDouble(key + ".randomize");
             MemorySection roundPowerups = (MemorySection) config.get(key + ".powerups");
             Round round = new Round(this);
             round.setDuration(roundDuration);
             round.setPvpChance(roundPvp);
-            round.setCollision(collision);
             round.setRandomizeChance(roundRandomize);
             // Parse powerups.
             if (roundPowerups != null) {

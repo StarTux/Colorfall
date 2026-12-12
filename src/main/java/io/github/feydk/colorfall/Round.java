@@ -13,7 +13,6 @@ public final class Round {
     private final ColorfallPlugin plugin;
     private long durationTicks;
     private boolean pvp;
-    private boolean collision;
     private boolean randomize;
     private Map<ItemStack, Double> powerups = new HashMap<ItemStack, Double>();
     private double pvpChance;
@@ -25,10 +24,6 @@ public final class Round {
 
     public void setPvp(boolean pvp) {
         this.pvp = pvp;
-    }
-
-    public void setCollision(boolean collision) {
-        this.collision = collision;
     }
 
     public void setRandomize(boolean randomize) {
@@ -45,10 +40,6 @@ public final class Round {
 
     public boolean getPvp() {
         return pvp;
-    }
-
-    public boolean getCollision() {
-        return collision;
     }
 
     public boolean getRandomize() {
@@ -77,7 +68,6 @@ public final class Round {
         r.powerups = this.powerups;
         r.pvpChance = this.pvpChance;
         r.randomizeChance = this.randomizeChance;
-        r.collision = this.collision;
         return r;
     }
 
