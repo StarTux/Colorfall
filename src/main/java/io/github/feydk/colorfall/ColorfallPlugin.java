@@ -86,11 +86,11 @@ public final class ColorfallPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        save();
-        for (ColorfallGame game : games) {
-            game.stop();
+        MapVote.stop(MinigameMatchType.COLORFALL);
+        if (saveState != null) save();
+        for (ColorfallGame game : List.copyOf(games)) {
+            stopGame(game);
         }
-        games.clear();
         ServerPlugin.getInstance().setServerSidebarLines(null);
     }
 
@@ -204,7 +204,9 @@ public final class ColorfallPlugin extends JavaPlugin {
                     mapVote.setLobbyWorld(getLobbyWorld());
                     mapVote.setDesiredGroupSize(4);
                     mapVote.setCallback(result -> {
-                            final List<Player> players = result.getPlayers();
+                            final List<Player> players = result.getPlayers().stream()
+                                .filter(player -> player.getWorld().equals(getLobbyWorld()))
+                                .toList();
                             if (players.size() < 2) {
                                 result.delete();
                                 return;
@@ -218,6 +220,10 @@ public final class ColorfallPlugin extends JavaPlugin {
     }
 
     void startGame(final BuildWorld buildWorld, final World world, final List<Player> players, final boolean test) {
+        if (!isEnabled()) {
+            Files.deleteWorld(world);
+            return;
+        }
         final ColorfallGame game = new ColorfallGame(this);
         try {
             game.loadMap(buildWorld, world);
