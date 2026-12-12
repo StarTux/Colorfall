@@ -47,9 +47,10 @@ public final class GameMap {
     // A list of blocks that have been replaced. Ie. the blocks you stand on.
     private List<Block> replacedBlocks = new ArrayList<>();
 
-    // A list of blocks that are removed (and then restored).
-    private Set<BlockState> removedBlocksSolid = new HashSet<BlockState>();
-    private Set<BlockState> removedBlocksUnsolid = new HashSet<BlockState>();
+    // Static arena positions, including decorations that disappear with the floor.
+    private final List<Block> removalCandidates = new ArrayList<>();
+    private final List<BlockState> removedBlocksSolid = new ArrayList<>();
+    private final List<BlockState> removedBlocksUnsolid = new ArrayList<>();
     private final Map<Vec3i, BlockData> paintedBlocks = new LinkedHashMap<>();
     private Set<Point2D> processedChunks = new HashSet<Point2D>();
     private List<Location> spawnLocations = new ArrayList<Location>();
@@ -244,9 +245,9 @@ public final class GameMap {
                 maxZ = b2.getZ() + 1.0;
             }
         }
-        // Then crawl the map again, this time finding all the blocks that needs to be replaced with color blocks.
+        // Boundary and color signs must be resolved before indexing the arena.
         for (Point2D point : processedChunks) {
-            findBlocksToBeReplaced((int) point.getX(), (int) point.getY());
+            indexArenaBlocks(world.getChunkAt(point.x, point.y));
         }
         info("Done processing:"
              + " [block]=" + coloredBlocks.size()
@@ -345,19 +346,19 @@ public final class GameMap {
         }
     }
 
-    // Searches a chunk for blocks that needs to be replaced.
-    private void findBlocksToBeReplaced(int x, int z) {
-        Chunk chunk = world.getChunkAt(x, z);
-        for (int cx = 0; cx < 16; cx++) {
-            for (int cy = world.getMinHeight(); cy < world.getMaxHeight(); cy++) {
-                for (int cz = 0; cz < 16; cz++) {
-                    Block b = chunk.getBlock(cx, cy, cz);
-                    // Check if b (a block in the chunk) is the same type as any of the colored blocks that needs to be replaced and add it to the list if so.
-                    COLOR_BLOCKS: for (BlockData blockData : coloredBlocks) {
-                        if (b.getBlockData().equals(blockData)) {
-                            replacedBlocks.add(b);
-                            break COLOR_BLOCKS;
-                        }
+    private void indexArenaBlocks(final Chunk chunk) {
+        final int minHeight = world.getMinHeight();
+        final int maxHeight = world.getMaxHeight();
+        for (int x = 0; x < 16; x++) {
+            for (int y = minHeight; y < maxHeight; y++) {
+                for (int z = 0; z < 16; z++) {
+                    final Block block = chunk.getBlock(x, y, z);
+                    if (block.getType().isAir()) continue;
+                    if (coloredBlocks.contains(block.getBlockData())) {
+                        replacedBlocks.add(block);
+                    }
+                    if (isBlockWithinCuboid(block)) {
+                        removalCandidates.add(block);
                     }
                 }
             }
@@ -429,41 +430,24 @@ public final class GameMap {
     }
 
     // Remove blocks that are not the currently active color.
-    public void removeBlocks(BlockData currentColor) {
+    public void removeBlocks(final BlockData currentColor) {
         removedBlocksSolid.clear();
         removedBlocksUnsolid.clear();
-        // I know, I know. Point has X and Y which is conceptually totally wrong in this context since Y is actually the Z coordinate, but it works ;)
-        for (Point2D point : processedChunks) {
-            Chunk chunk = world.getChunkAt((int) point.getX(), (int) point.getY());
-            for (int cx = 0; cx < 16; cx++) {
-                for (int cy = world.getMinHeight(); cy < world.getMaxHeight(); cy++) {
-                    // Do this twice; first time for unsolid blocks, second time for solid blocks.
-                    for (int cz = 0; cz < 16; cz++) {
-                        Block b = chunk.getBlock(cx, cy, cz);
-                        if (b.getType().isSolid()) continue;
-                        boolean isOk = true;
-                        if (boundaries.size() > 0) {
-                            isOk = isBlockWithinCuboid(b);
-                        }
-                        if (isOk && b.getType() != Material.AIR && !(b.getBlockData().equals(currentColor))) {
-                            removedBlocksUnsolid.add(b.getState());
-                            b.setType(Material.AIR, false);
-                        }
-                    }
-                    for (int cz = 0; cz < 16; cz++) {
-                        Block b = chunk.getBlock(cx, cy, cz);
-                        if (!b.getType().isSolid()) continue;
-                        boolean isOk = true;
-                        if (boundaries.size() > 0) {
-                            isOk = isBlockWithinCuboid(b);
-                        }
-                        if (isOk && b.getType() != Material.AIR && !(b.getBlockData().equals(currentColor))) {
-                            removedBlocksSolid.add(b.getState());
-                            b.setType(Material.AIR, false);
-                        }
-                    }
-                }
+        for (Block block : removalCandidates) {
+            final BlockData data = block.getBlockData();
+            if (data.getMaterial().isAir() || data.equals(currentColor)) continue;
+            if (data.getMaterial().isSolid()) {
+                removedBlocksSolid.add(block.getState());
+            } else {
+                removedBlocksUnsolid.add(block.getState());
             }
+        }
+        // Remove attachments before their supports and restore them in reverse order.
+        for (BlockState state : removedBlocksUnsolid) {
+            state.getBlock().setType(Material.AIR, false);
+        }
+        for (BlockState state : removedBlocksSolid) {
+            state.getBlock().setType(Material.AIR, false);
         }
     }
 
