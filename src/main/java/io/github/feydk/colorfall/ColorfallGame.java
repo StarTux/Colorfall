@@ -29,7 +29,7 @@ import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.Difficulty;
 import org.bukkit.GameMode;
-import org.bukkit.GameRule;
+import org.bukkit.GameRules;
 import org.bukkit.Instrument;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -312,9 +312,9 @@ public final class ColorfallGame {
             currentRoundDuration = round.getDuration();
             // If single player game not in debug mode, disable pvp.
             if (!moreThanOnePlayed && !debug) {
-                world.setPVP(false);
+                world.setGameRule(GameRules.PVP, false);
             } else {
-                world.setPVP(round.getPvp());
+                world.setGameRule(GameRules.PVP, round.getPvp());
             }
             // Do this again to make sure. It seems 1.9 changed this somehow.
             world.setWeatherDuration(Integer.MAX_VALUE);
@@ -353,7 +353,7 @@ public final class ColorfallGame {
             // Round time is over, remove blocks.
         case REMOVING_BLOCKS:
             gameMap.clearHighlightBlocks();
-            world.setPVP(false);
+            world.setGameRule(GameRules.PVP, false);
             gameMap.removeBlocks(currentColor);
             for (GamePlayer gp : gamePlayers.values()) {
                 if (!gp.isPlayer()) continue;
@@ -720,12 +720,12 @@ public final class ColorfallGame {
             throw new IllegalStateException("No round configuration applies to round 1");
         }
         world.setDifficulty(Difficulty.HARD);
-        world.setPVP(false);
-        world.setGameRule(GameRule.DO_TILE_DROPS, false);
-        world.setGameRule(GameRule.DO_MOB_SPAWNING, false);
-        world.setGameRule(GameRule.DO_FIRE_TICK, false);
-        world.setGameRule(GameRule.FALL_DAMAGE, true);
-        world.setGameRule(GameRule.LOCATOR_BAR, false);
+        world.setGameRule(GameRules.PVP, false);
+        world.setGameRule(GameRules.BLOCK_DROPS, false);
+        world.setGameRule(GameRules.SPAWN_MOBS, false);
+        world.setGameRule(GameRules.FIRE_SPREAD_RADIUS_AROUND_PLAYER, 0);
+        world.setGameRule(GameRules.FALL_DAMAGE, true);
+        world.setGameRule(GameRules.LOCATOR_BAR, false);
         world.setWeatherDuration(Integer.MAX_VALUE);
         world.setStorm(false);
         WorldBorder worldBorder = world.getWorldBorder();
@@ -748,11 +748,7 @@ public final class ColorfallGame {
         } else {
             world.setTime(gameMap.getStartingTime());
         }
-        if (gameMap.getLockTime()) {
-            world.setGameRule(GameRule.DO_DAYLIGHT_CYCLE, false);
-        } else {
-            world.setGameRule(GameRule.DO_DAYLIGHT_CYCLE, true);
-        }
+        world.setGameRule(GameRules.ADVANCE_TIME, !gameMap.getLockTime());
         for (String debugString : debugStrings) {
             plugin.getLogger().warning(debugString);
         }
