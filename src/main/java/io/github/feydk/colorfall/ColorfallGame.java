@@ -396,8 +396,9 @@ public final class ColorfallGame {
     }
 
     private void setColorForRound() {
+        final Color previous = currentColor != null ? Color.fromBlockData(currentColor) : null;
         final List<BlockData> choices = gameMap.getColorPool().stream()
-            .filter(color -> !color.equals(currentColor))
+            .filter(blockData -> Color.fromBlockData(blockData) != previous)
             .toList();
         currentColor = choices.get(ThreadLocalRandom.current().nextInt(choices.size()));
     }
@@ -742,7 +743,7 @@ public final class ColorfallGame {
         worldBorder.setSize(8192);
         this.gameMap = new GameMap(this, buildWorld, world);
         gameMap.process();
-        if (gameMap.getColorPool().stream().distinct().count() < 2) {
+        if (gameMap.getColorPool().stream().map(Color::fromBlockData).distinct().count() < 2) {
             throw new IllegalArgumentException("The map needs at least two distinct [COLOR] blocks");
         }
         if (gameMap.getReplacedBlocks().isEmpty()) {
