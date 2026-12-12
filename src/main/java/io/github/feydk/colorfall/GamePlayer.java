@@ -10,10 +10,10 @@ import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
+import org.bukkit.util.Vector;
 
 @RequiredArgsConstructor @Getter @Setter
 public final class GamePlayer {
-    private final ColorfallPlugin plugin;
     protected final ColorfallGame game;
     protected final UUID uuid;
     protected boolean hasJoinedBefore = false;
@@ -26,6 +26,7 @@ public final class GamePlayer {
     protected boolean didPlay = false;
     protected boolean diedThisRound = false;
     protected Location spawnLocation;
+    private boolean countdownLocked;
     // Player stats and highscore stuff.
     protected boolean winner = false;
     protected Date startTime;
@@ -40,7 +41,6 @@ public final class GamePlayer {
     protected int enderpearlsUsed = 0;
     protected int snowballsUsed = 0;
     protected int snowballsHit = 0;
-    protected Location immobileLocation;
 
     public enum PlayerType {
         PLAYER,
@@ -167,15 +167,33 @@ public final class GamePlayer {
         startTime = start;
     }
 
-    void onTick(Player player) {
-        if (player == null) return;
-        if (immobileLocation != null) {
-            if (!player.getLocation().getWorld().equals(immobileLocation.getWorld()) || player.getLocation().distanceSquared(immobileLocation) > 2.0) {
-                player.setFlySpeed(0);
-                player.setWalkSpeed(0);
-                player.teleport(immobileLocation);
-                plugin.getLogger().info("Teleported " + player.getName() + " to their spawn location");
-            }
+    void lockForCountdown(final Player player) {
+        countdownLocked = true;
+        player.setVelocity(new Vector());
+        player.setFallDistance(0.0f);
+        player.setWalkSpeed(0.0f);
+        player.setFlySpeed(0.0f);
+        player.setAllowFlight(true);
+        player.setFlying(true);
+    }
+
+    void correctCountdownDrift(final Player player) {
+        if (!countdownLocked) return;
+        final Location location = player.getLocation();
+        // Allow one pixel of drift while the client receives the flight correction.
+        if (location.distanceSquared(spawnLocation) <= 1.0 / 256.0) return;
+        location.set(spawnLocation.getX(), spawnLocation.getY(), spawnLocation.getZ());
+        player.setVelocity(new Vector());
+        player.teleport(location);
+    }
+
+    void releaseCountdownLock(final Player player) {
+        if (!countdownLocked) return;
+        countdownLocked = false;
+        player.setFlySpeed(0.1f);
+        player.setWalkSpeed(0.2f);
+        if (player.getGameMode() == GameMode.ADVENTURE || player.getGameMode() == GameMode.SURVIVAL) {
+            player.setAllowFlight(false);
         }
     }
 

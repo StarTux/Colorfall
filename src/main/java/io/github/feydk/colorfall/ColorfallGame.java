@@ -120,7 +120,7 @@ public final class ColorfallGame {
     }
 
     public GamePlayer getGamePlayer(Player player) {
-        GamePlayer gp = gamePlayers.computeIfAbsent(player.getUniqueId(), u -> new GamePlayer(plugin, this, u));
+        GamePlayer gp = gamePlayers.computeIfAbsent(player.getUniqueId(), u -> new GamePlayer(this, u));
         gp.setName(player.getName());
         return gp;
     }
@@ -142,7 +142,7 @@ public final class ColorfallGame {
             final Player player = gp.getPlayer();
             if (player != null && player.getWorld().equals(gameMap.getWorld())) {
                 gp.setDisconnectedTicks(0);
-                gp.onTick(player);
+                if (state == GameState.COUNTDOWN_TO_START) gp.correctCountdownDrift(player);
             } else {
                 gp.setDisconnectedTicks(gp.getDisconnectedTicks() + 1);
                 if (gp.getDisconnectedTicks() >= plugin.getDisconnectLimit() * 20L) {
@@ -232,7 +232,7 @@ public final class ColorfallGame {
                 gp.setLives(plugin.getLives());
                 player.teleport(gp.getSpawnLocation());
                 Players.clearInventory(player);
-                player.setWalkSpeed(0.0f);
+                gp.lockForCountdown(player);
             }
             break;
         case STARTED:
@@ -240,7 +240,7 @@ public final class ColorfallGame {
             for (Player player : getPresentPlayers()) {
                 final GamePlayer gp = getGamePlayer(player);
                 if (!gp.isPlayer()) continue;
-                player.setWalkSpeed(0.2f);
+                gp.releaseCountdownLock(player);
                 startPlaying(player, gp);
             }
             break;
@@ -705,6 +705,10 @@ public final class ColorfallGame {
 
     void cleanUpMap() {
         if (gameMap == null) return;
+        for (Player player : getPresentPlayers()) {
+            final GamePlayer gp = gamePlayers.get(player.getUniqueId());
+            if (gp != null) gp.releaseCountdownLock(player);
+        }
         gameMap.cleanUp();
         gameMap = null;
     }

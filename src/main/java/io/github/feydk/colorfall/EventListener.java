@@ -50,6 +50,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
+import org.bukkit.event.player.PlayerToggleFlightEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.util.Vector;
@@ -78,9 +79,7 @@ public final class EventListener implements Listener {
     @EventHandler
     public void onPlayerChangedWorld(final PlayerChangedWorldEvent event) {
         final Player player = event.getPlayer();
-        if (ColorfallGame.in(event.getFrom()) != null) {
-            player.setWalkSpeed(0.2f);
-        }
+        releaseCountdownLock(player, event.getFrom());
         enterArena(player);
     }
 
@@ -93,7 +92,7 @@ public final class EventListener implements Listener {
             gp.setSpectator();
         } else {
             player.setGameMode(gp.diedThisRound() ? GameMode.SPECTATOR : GameMode.ADVENTURE);
-            player.setWalkSpeed(game.getState() == GameState.COUNTDOWN_TO_START ? 0.0f : 0.2f);
+            if (game.getState() == GameState.COUNTDOWN_TO_START) gp.lockForCountdown(player);
             if (game.getState() == GameState.STARTED) game.startPlaying(player, gp);
         }
     }
@@ -101,7 +100,23 @@ public final class EventListener implements Listener {
     @EventHandler
     public void onPlayerQuit(final PlayerQuitEvent event) {
         final Player player = event.getPlayer();
-        if (ColorfallGame.in(player.getWorld()) != null) player.setWalkSpeed(0.2f);
+        releaseCountdownLock(player, player.getWorld());
+    }
+
+    private void releaseCountdownLock(final Player player, final World world) {
+        final ColorfallGame game = ColorfallGame.in(world);
+        if (game == null) return;
+        final GamePlayer gp = game.getGamePlayers().get(player.getUniqueId());
+        if (gp != null) gp.releaseCountdownLock(player);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPlayerToggleFlight(final PlayerToggleFlightEvent event) {
+        final Player player = event.getPlayer();
+        final ColorfallGame game = ColorfallGame.in(player.getWorld());
+        if (game == null) return;
+        final GamePlayer gp = game.getGamePlayers().get(player.getUniqueId());
+        if (gp != null && gp.isCountdownLocked()) event.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
