@@ -152,7 +152,7 @@ public final class ColorfallPlugin extends JavaPlugin {
             MapVote.start(MinigameMatchType.COLORFALL, mapVote -> {
                     mapVote.setTitle(TITLE);
                     mapVote.setLobbyWorld(getLobbyWorld());
-                    mapVote.setDesiredGroupSize(4);
+                    mapVote.setDesiredGroupSize(6);
                     mapVote.setCallback(result -> {
                             final List<Player> players = result.getPlayers().stream()
                                 .filter(player -> player.getWorld().equals(getLobbyWorld()))
