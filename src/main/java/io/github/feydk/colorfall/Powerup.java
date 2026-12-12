@@ -1,5 +1,6 @@
 package io.github.feydk.colorfall;
 
+import com.cavetale.mytems.Mytems;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.ItemLore;
 import java.util.Arrays;
@@ -42,10 +43,10 @@ public enum Powerup {
         case ENDER_PEARL -> ItemStack.of(Material.ENDER_PEARL);
         case SNOWBALLS -> ItemStack.of(Material.SNOWBALL);
         case SPECIAL_DYE -> createDye(map);
-        case SPECIAL_CLOCK -> decorate(ItemStack.of(Material.CLOCK), text("Stop time"),
+        case SPECIAL_CLOCK -> decorate(ItemStack.of(Material.CLOCK), Mytems.COLORFALL_HOURGLASS, text("Stop time"),
                                        List.of(text("Use the clock to extend", DARK_AQUA),
                                                text("the round by 5 seconds.", DARK_AQUA)));
-        case RANDOMIZER -> decorate(ItemStack.of(Material.EMERALD), text("Randomizer"),
+        case RANDOMIZER -> decorate(ItemStack.of(Material.EMERALD), Mytems.DICE_ROLL, text("Randomizer"),
                                     List.of(text("Use this to shuffle", DARK_AQUA),
                                             text("the map colors.", DARK_AQUA)));
         };
@@ -54,14 +55,16 @@ public enum Powerup {
     private static ItemStack createDye(final GameMap map) {
         final BlockData data = map.getRandomFromColorPool();
         final Color color = data != null ? Color.fromBlockData(data) : Color.BLACK;
-        return decorate(ItemStack.of(color.getDyeMaterial()), text(color.niceName, color.toTextColor()),
+        final Mytems brush = Mytems.valueOf(color.name() + "_PAINTBRUSH");
+        return decorate(ItemStack.of(color.getDyeMaterial()), brush, text(color.niceName, color.toTextColor()),
                         List.of(text("Turn a colored block", GRAY),
                                 text("into this color.", GRAY),
                                 text("The block will reset", GRAY),
                                 text("when the round is over.", GRAY)));
     }
 
-    private static ItemStack decorate(final ItemStack stack, final Component name, final List<Component> lore) {
+    private static ItemStack decorate(final ItemStack stack, final Mytems model, final Component name, final List<Component> lore) {
+        stack.setData(DataComponentTypes.ITEM_MODEL, model.getNamespacedKey());
         stack.setData(DataComponentTypes.CUSTOM_NAME, name.decoration(ITALIC, false));
         stack.setData(DataComponentTypes.LORE,
                       ItemLore.lore(lore.stream().map(line -> line.decoration(ITALIC, false)).toList()));
