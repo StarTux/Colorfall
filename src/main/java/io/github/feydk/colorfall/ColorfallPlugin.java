@@ -13,6 +13,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableMap;
+import java.util.TreeMap;
 import java.util.logging.Level;
 import lombok.Getter;
 import net.kyori.adventure.text.Component;
@@ -33,7 +35,7 @@ import static net.kyori.adventure.text.format.NamedTextColor.*;
 public final class ColorfallPlugin extends JavaPlugin {
     private static ColorfallPlugin instance;
     protected final Map<String, ItemStack> powerups = new HashMap<String, ItemStack>();
-    protected final Map<Integer, Round> rounds = new HashMap<Integer, Round>();
+    protected final NavigableMap<Integer, Round> rounds = new TreeMap<>();
     protected final ColorfallAdminCommand colorfallAdminCommand = new ColorfallAdminCommand(this);
     protected final ColorfallCommand colorfallCommand = new ColorfallCommand(this);
     // Config stuff.
@@ -132,25 +134,15 @@ public final class ColorfallPlugin extends JavaPlugin {
         // Load root config nodes from. Each root node is valid for rounds until a new root node is found.
         for (String key : config.getKeys(false)) {
             long roundDuration = config.getLong(key + ".duration") * 20;
-            double roundPvp = config.getLong(key + ".pvp");
+            double roundPvp = config.getDouble(key + ".pvp");
             boolean collision = config.getBoolean(key + ".collision");
-            double roundRandomize = config.getLong(key + ".randomize");
+            double roundRandomize = config.getDouble(key + ".randomize");
             MemorySection roundPowerups = (MemorySection) config.get(key + ".powerups");
             Round round = new Round(this);
             round.setDuration(roundDuration);
             round.setPvpChance(roundPvp);
             round.setCollision(collision);
             round.setRandomizeChance(roundRandomize);
-            // Determine if this round will have pvp enabled.
-            double number = Math.random() * 100;
-            if (number - roundPvp <= 0) {
-                round.setPvp(true);
-            }
-            // Determine if this round will have randomize enabled.
-            number = Math.random() * 100;
-            if (number - roundRandomize <= 0) {
-                round.setRandomize(true);
-            }
             // Parse powerups.
             if (roundPowerups != null) {
                 for (String powerup : roundPowerups.getKeys(true)) {

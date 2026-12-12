@@ -128,29 +128,12 @@ public final class ColorfallGame {
         return gp;
     }
 
-    // Find the config that belongs to this round. I.e. if round is 2 and we have round configs for 1 and 20, we use the config for round 1.
-    private Round getRound(int round) {
+    private Round getRound(final int round) {
         if (currentRound == null) {
-            Round found = null;
-            for (Map.Entry<Integer, Round> entry : plugin.getRounds().entrySet()) {
-                if (round >= entry.getKey()) {
-                    found = entry.getValue();
-                }
-            }
-            if (found != null) {
-                Round r = found.copy();
-                // Determine if this round will have pvp enabled.
-                double number = Math.random() * 100;
-                if (number - r.getPvpChance() <= 0) {
-                    r.setPvp(true);
-                }
-                // Determine if this round will have randomize enabled.
-                number = Math.random() * 100;
-                if (number - r.getRandomizeChance() <= 0) {
-                    r.setRandomize(true);
-                }
-                currentRound = r;
-            }
+            final Round template = plugin.getRounds().floorEntry(round).getValue();
+            currentRound = template.copy();
+            currentRound.setPvp(Math.random() * 100.0 < template.getPvpChance());
+            currentRound.setRandomize(Math.random() * 100.0 < template.getRandomizeChance());
         }
         return currentRound;
     }
@@ -741,6 +724,9 @@ public final class ColorfallGame {
     private String creativeWorldName;
 
     public void loadMap(final BuildWorld buildWorld, final World world) {
+        if (plugin.getRounds().floorEntry(1) == null) {
+            throw new IllegalStateException("No round configuration applies to round 1");
+        }
         world.setDifficulty(Difficulty.HARD);
         world.setPVP(false);
         world.setGameRule(GameRule.DO_TILE_DROPS, false);
