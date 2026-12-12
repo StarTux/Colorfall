@@ -1,0 +1,70 @@
+package io.github.feydk.colorfall;
+
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.ItemLore;
+import java.util.Arrays;
+import java.util.List;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Material;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.inventory.ItemStack;
+import static net.kyori.adventure.text.Component.text;
+import static net.kyori.adventure.text.format.NamedTextColor.DARK_AQUA;
+import static net.kyori.adventure.text.format.NamedTextColor.GRAY;
+import static net.kyori.adventure.text.format.TextDecoration.ITALIC;
+
+@Getter
+@RequiredArgsConstructor
+public enum Powerup {
+    ENDER_PEARL("EnderPearl"),
+    SPECIAL_DYE("SpecialDye"),
+    SPECIAL_CLOCK("SpecialClock"),
+    SNOWBALLS("Snowballs"),
+    RANDOMIZER("Randomizer");
+
+    private final String key;
+
+    public static Powerup fromKey(final String key) {
+        for (Powerup powerup : values()) {
+            if (powerup.key.equals(key)) return powerup;
+        }
+        return null;
+    }
+
+    public static List<String> keys() {
+        return Arrays.stream(values()).map(Powerup::getKey).toList();
+    }
+
+    public ItemStack create(final GameMap map) {
+        return switch (this) {
+        case ENDER_PEARL -> ItemStack.of(Material.ENDER_PEARL);
+        case SNOWBALLS -> ItemStack.of(Material.SNOWBALL);
+        case SPECIAL_DYE -> createDye(map);
+        case SPECIAL_CLOCK -> decorate(ItemStack.of(Material.CLOCK), text("Stop time"),
+                                       List.of(text("Use the clock to extend", DARK_AQUA),
+                                               text("the round by 5 seconds.", DARK_AQUA)));
+        case RANDOMIZER -> decorate(ItemStack.of(Material.EMERALD), text("Randomizer"),
+                                    List.of(text("Use this to shuffle", DARK_AQUA),
+                                            text("the map colors.", DARK_AQUA)));
+        };
+    }
+
+    private static ItemStack createDye(final GameMap map) {
+        final BlockData data = map.getRandomFromColorPool();
+        final Color color = data != null ? Color.fromBlockData(data) : Color.BLACK;
+        return decorate(ItemStack.of(color.getDyeMaterial()), text(color.niceName, color.toTextColor()),
+                        List.of(text("Turn a colored block", GRAY),
+                                text("into this color.", GRAY),
+                                text("The block will reset", GRAY),
+                                text("when the round is over.", GRAY)));
+    }
+
+    private static ItemStack decorate(final ItemStack stack, final Component name, final List<Component> lore) {
+        stack.setData(DataComponentTypes.CUSTOM_NAME, name.decoration(ITALIC, false));
+        stack.setData(DataComponentTypes.LORE,
+                      ItemLore.lore(lore.stream().map(line -> line.decoration(ITALIC, false)).toList()));
+        return stack;
+    }
+}

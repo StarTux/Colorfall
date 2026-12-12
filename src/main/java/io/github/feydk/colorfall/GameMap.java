@@ -15,7 +15,6 @@ import java.util.Set;
 import lombok.Getter;
 import lombok.Value;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
@@ -32,7 +31,6 @@ import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.metadata.MetadataValue;
 import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
@@ -504,22 +502,6 @@ public final class GameMap {
         double y = location.getY();
         double z = location.getZ();
         return x >= minX && x <= maxX && z >= minZ && z <= maxZ && y <= maxY;
-    }
-
-    public ItemStack getDye() {
-        BlockData data = getRandomFromColorPool();
-        Color color = data != null
-            ? Color.fromBlockData(data)
-            : Color.BLACK;
-        ItemStack newStack = new ItemStack(color.getDyeMaterial());
-        newStack.editMeta(meta -> {
-                meta.displayName(Component.text(color.niceName, color.toTextColor()));
-                meta.lore(List.of(Component.text("Turn a colored block", NamedTextColor.GRAY),
-                                  Component.text("into this color.", NamedTextColor.GRAY),
-                                  Component.text("The block will reset", NamedTextColor.GRAY),
-                                  Component.text("when the round is over.", NamedTextColor.GRAY)));
-            });
-        return newStack;
     }
 
     /**

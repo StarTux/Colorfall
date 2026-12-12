@@ -21,10 +21,8 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.MemorySection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import static com.cavetale.afk.AFKPlugin.isAfk;
 import static net.kyori.adventure.text.Component.text;
@@ -34,7 +32,6 @@ import static net.kyori.adventure.text.format.NamedTextColor.*;
 @Getter
 public final class ColorfallPlugin extends JavaPlugin {
     private static ColorfallPlugin instance;
-    protected final Map<String, ItemStack> powerups = new HashMap<String, ItemStack>();
     protected final NavigableMap<Integer, Round> rounds = new TreeMap<>();
     protected final ColorfallAdminCommand colorfallAdminCommand = new ColorfallAdminCommand(this);
     protected final ColorfallCommand colorfallCommand = new ColorfallCommand(this);
@@ -74,7 +71,6 @@ public final class ColorfallPlugin extends JavaPlugin {
         colorfallCommand.enable();
         reloadConfig();
         saveDefaultConfig();
-        saveResource("powerups.yml", false);
         saveResource("rounds.yml", false);
         loadConf();
         // Retiring the config value for now.
@@ -108,21 +104,7 @@ public final class ColorfallPlugin extends JavaPlugin {
         startedDuration = getConfig().getInt("general.startedDuration");
         endDuration = getConfig().getInt("general.endDuration");
         lives = getConfig().getInt("general.lives");
-        loadPowerups();
         loadRounds();
-    }
-
-    protected void loadPowerups() {
-        powerups.clear();
-        ConfigurationSection config = YamlConfiguration.loadConfiguration(new File(getDataFolder(), "powerups.yml"));
-        for (String key : config.getKeys(false)) {
-            ItemStack item = config.getItemStack(key);
-            if (item == null) {
-                getLogger().warning("Bad powerup definition: " + key);
-            } else {
-                powerups.put(key, item);
-            }
-        }
     }
 
     protected void loadRounds() {
@@ -133,15 +115,20 @@ public final class ColorfallPlugin extends JavaPlugin {
             long roundDuration = config.getLong(key + ".duration") * 20;
             double roundPvp = config.getDouble(key + ".pvp");
             double roundRandomize = config.getDouble(key + ".randomize");
-            MemorySection roundPowerups = (MemorySection) config.get(key + ".powerups");
-            Round round = new Round(this);
+            final ConfigurationSection roundPowerups = config.getConfigurationSection(key + ".powerups");
+            Round round = new Round();
             round.setDuration(roundDuration);
             round.setPvpChance(roundPvp);
             round.setRandomizeChance(roundRandomize);
             // Parse powerups.
             if (roundPowerups != null) {
-                for (String powerup : roundPowerups.getKeys(true)) {
-                    round.addPowerup(powerups.get(powerup), roundPowerups.getDouble(powerup));
+                for (String powerupKey : roundPowerups.getKeys(false)) {
+                    final Powerup powerup = Powerup.fromKey(powerupKey);
+                    if (powerup == null) {
+                        getLogger().warning("Unknown powerup in round " + key + ": " + powerupKey);
+                        continue;
+                    }
+                    round.addPowerup(powerup, roundPowerups.getDouble(powerupKey));
                 }
             }
             rounds.put(Integer.parseInt(key), round);

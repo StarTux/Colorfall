@@ -14,14 +14,11 @@ import java.io.File;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.logging.Level;
-import org.bukkit.block.data.BlockData;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
 import static net.kyori.adventure.text.Component.text;
 import static net.kyori.adventure.text.Component.textOfChildren;
 import static net.kyori.adventure.text.format.NamedTextColor.*;
@@ -47,7 +44,7 @@ public final class ColorfallAdminCommand extends AbstractCommand<ColorfallPlugin
             .description("Stop the game")
             .playerCaller(this::stop);
         rootNode.addChild("item").arguments("<item>")
-            .completableList(List.of("SpecialDye"))
+            .completableList(Powerup.keys())
             .description("Spawn an item")
             .playerCaller(this::item);
         rootNode.addChild("event").arguments("true|false")
@@ -117,26 +114,18 @@ public final class ColorfallAdminCommand extends AbstractCommand<ColorfallPlugin
         player.sendMessage("Game stopped");
     }
 
-    private boolean item(Player player, String[] args) {
+    private boolean item(final Player player, final String[] args) {
         if (args.length != 1) return false;
-        String key = args[0];
-        ItemStack stack = plugin.getPowerups().get(key);
         final ColorfallGame game = ColorfallGame.in(player.getWorld());
         if (game == null) {
             throw new CommandWarn("There is no game here");
         }
-        if (args[0].equals("SpecialDye")) {
-            BlockData blockData = game.getGameMap().getRandomFromColorPool();
-            ItemStack newStack = new ItemStack(blockData.getMaterial());
-            newStack.editMeta(meta -> {
-                    meta.lore(stack.getItemMeta().lore());
-                    meta.displayName(stack.getItemMeta().displayName());
-                });
-            player.getInventory().addItem(newStack);
-        } else {
-            player.getInventory().addItem(stack);
+        final Powerup powerup = Powerup.fromKey(args[0]);
+        if (powerup == null) {
+            throw new CommandWarn("Unknown powerup: " + args[0]);
         }
-        player.sendMessage(text("Given item " + key, YELLOW));
+        player.getInventory().addItem(powerup.create(game.getGameMap()));
+        player.sendMessage(text("Given item " + powerup.getKey(), YELLOW));
         return true;
     }
 

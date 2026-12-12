@@ -330,7 +330,7 @@ public final class ColorfallGame {
                     gp.addRound();
                     gp.setDiedThisRound(false);
                     // Hand out powerups.
-                    List<ItemStack> powerups = round.getDistributedPowerups(this);
+                    List<ItemStack> powerups = round.getDistributedPowerups(gameMap);
                     for (ItemStack stack : powerups) {
                         if (blocksIter.hasNext()) {
                             Block block = blocksIter.next();
@@ -602,7 +602,7 @@ public final class ColorfallGame {
     void startPlaying(final Player player, final GamePlayer gp) {
         if (gp.getStartTime() != null) return;
         gp.setStartTime(new Date());
-        player.getInventory().addItem(gameMap.getDye());
+        player.getInventory().addItem(Powerup.SPECIAL_DYE.create(gameMap));
         player.playSound(player.getEyeLocation(), Sound.ENTITY_WITHER_SPAWN, SoundCategory.MASTER, 1f, 1f);
         if (plugin.saveState.event) {
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "ml add " + player.getName());

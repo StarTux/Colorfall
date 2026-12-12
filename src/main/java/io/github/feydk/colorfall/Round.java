@@ -1,20 +1,16 @@
 package io.github.feydk.colorfall;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import lombok.RequiredArgsConstructor;
-import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 
-@RequiredArgsConstructor
 public final class Round {
-    private final ColorfallPlugin plugin;
     private long durationTicks;
     private boolean pvp;
     private boolean randomize;
-    private Map<ItemStack, Double> powerups = new HashMap<ItemStack, Double>();
+    private final Map<Powerup, Double> powerups = new EnumMap<>(Powerup.class);
     private double pvpChance;
     private double randomizeChance;
 
@@ -30,8 +26,8 @@ public final class Round {
         this.randomize = randomize;
     }
 
-    public void addPowerup(ItemStack stack, double percentage) {
-        powerups.put(stack, percentage);
+    void addPowerup(final Powerup powerup, final double percentage) {
+        powerups.put(powerup, percentage);
     }
 
     public long getDuration() {
@@ -63,32 +59,21 @@ public final class Round {
     }
 
     public Round copy() {
-        Round r = new Round(plugin);
+        final Round r = new Round();
         r.durationTicks = this.durationTicks;
-        r.powerups = this.powerups;
+        r.powerups.putAll(this.powerups);
         r.pvpChance = this.pvpChance;
         r.randomizeChance = this.randomizeChance;
         return r;
     }
 
-    public List<ItemStack> getDistributedPowerups(ColorfallGame game) {
-        List<ItemStack> list = new ArrayList<ItemStack>();
-        if (powerups.size() == 0) {
-            return list;
-        }
-        for (Map.Entry<ItemStack, Double> entry : powerups.entrySet()) {
-            double chance = entry.getValue();
-            double number = Math.random() * 100.0;
-            if (number < chance) {
-                ItemStack stack = entry.getKey();
-                // Special case. Don't give an ink sack, but a random dye of one of the colors in the pool.
-                if (stack.getType() == Material.INK_SAC) {
-                    list.add(game.getGameMap().getDye());
-                } else {
-                    list.add(stack);
-                }
+    public List<ItemStack> getDistributedPowerups(final GameMap map) {
+        final List<ItemStack> items = new ArrayList<>();
+        for (Map.Entry<Powerup, Double> entry : powerups.entrySet()) {
+            if (Math.random() * 100.0 < entry.getValue()) {
+                items.add(entry.getKey().create(map));
             }
         }
-        return list;
+        return items;
     }
 }
