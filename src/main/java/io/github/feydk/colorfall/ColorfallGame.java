@@ -305,17 +305,11 @@ public final class ColorfallGame {
         nextSpecialRound = vote.winner();
         previousSpecialRound = nextSpecialRound;
         vote = null;
-        final Title announcement = Title.title(
-            empty(),
-            text("Special Round - " + nextSpecialRound.title, GOLD, BOLD),
-            times(Duration.ZERO, Duration.ofMillis(900), Duration.ZERO)
-        );
         for (final Player player : getPresentPlayers()) {
             player.sendMessage(empty());
             player.sendMessage(text("Round " + (currentRoundIdx + 1) + " - " + nextSpecialRound.title, GOLD));
             player.sendMessage(text(nextSpecialRound.description, AQUA));
             player.sendMessage(empty());
-            player.showTitle(announcement);
             player.playSound(player, Sound.ENTITY_GHAST_SCREAM, SoundCategory.MASTER, 1f, 1f);
         }
     }
