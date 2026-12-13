@@ -28,6 +28,7 @@ public final class GamePlayer {
     protected Location spawnLocation;
     private boolean countdownLocked;
     private long anchorUntil;
+    private long nextInspectionTick;
     // Player stats and highscore stuff.
     protected boolean winner = false;
     protected Date startTime;

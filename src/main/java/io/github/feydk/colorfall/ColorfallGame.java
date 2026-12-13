@@ -393,6 +393,21 @@ public final class ColorfallGame {
         }
     }
 
+    private boolean memoryHidden() {
+        return specialRound == SpecialRound.MEMORY && roundTicks >= MEMORY_TICKS;
+    }
+
+    private void updateTargetName() {
+        final Color color = Color.fromBlockData(currentColor);
+        final Component target = text(color.niceName, color.toTextColor(), BOLD);
+        if (specialRound == SpecialRound.MEMORY && !memoryHidden()) {
+            final long seconds = (MEMORY_TICKS - roundTicks) / 20;
+            bossBar.name(textOfChildren(text("Memorize! " + seconds + " — ", GOLD), target));
+        } else {
+            bossBar.name(target);
+        }
+    }
+
     private void tickSpecialRound() {
         if (specialRound == SpecialRound.DISCO_FEVER && roundTicks % 40 == 0 && currentRoundDuration - roundTicks >= 60) {
             shuffleFloor();
@@ -407,11 +422,16 @@ public final class ColorfallGame {
                                                  new Particle.DustOptions(org.bukkit.Color.fromRGB(0xFFD700), 1.7f));
             }
         }
-        if (specialRound == SpecialRound.MEMORY && roundTicks == MEMORY_TICKS) {
-            gameMap.hideColors();
-            final Color color = Color.fromBlockData(currentColor);
+        if (specialRound == SpecialRound.MEMORY && roundTicks == MEMORY_TICKS - 20) {
             for (final Player player : getPresentPlayers()) {
-                player.showTitle(Title.title(text(color.niceName, color.toTextColor()), empty()));
+                player.playSound(player.getEyeLocation(), Sound.BLOCK_BELL_USE, 1f, 1.5f);
+            }
+        }
+        if (specialRound == SpecialRound.MEMORY && roundTicks == MEMORY_TICKS) {
+            gameMap.clearHighlightBlocks();
+            gameMap.hideColors();
+            for (final Player player : getPresentPlayers()) {
+                player.sendActionBar(text("Right-click a gray tile to check it. Aim away to use items.", GOLD));
                 player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 1f, 1f);
             }
         }
@@ -462,11 +482,8 @@ public final class ColorfallGame {
             shufflePending = balancing.rollShuffle();
             if (specialRound == SpecialRound.MEMORY) {
                 currentRoundDuration += MEMORY_TICKS;
-                bossBar.name(text("Memorize the colors!", GOLD));
-            } else {
-                final Color target = Color.fromBlockData(currentColor);
-                bossBar.name(text(target.niceName, target.toTextColor(), BOLD));
             }
+            updateTargetName();
             bossBar.progress(1f);
             // Do this again to make sure. It seems 1.9 changed this somehow.
             world.setWeatherDuration(Integer.MAX_VALUE);
@@ -648,12 +665,7 @@ public final class ColorfallGame {
         World world = gameMap.getWorld();
         if (roundState == RoundState.RUNNING) tickSpecialRound();
         if (roundState == RoundState.RUNNING && roundTimeLeft % 20L == 0) {
-            Color color = Color.fromBlockData(currentColor);
-            if (specialRound == SpecialRound.MEMORY && roundTicks < MEMORY_TICKS) {
-                bossBar.name(text("Memorize! " + (MEMORY_TICKS - roundTicks) / 20, GOLD));
-            } else {
-                bossBar.name(text(color.niceName, color.toTextColor(), BOLD));
-            }
+            updateTargetName();
             bossBar.progress(currentRoundDuration == 0.0f
                                          ? 0.0f
                                          : (float) roundTimeLeft / (float) currentRoundDuration);
@@ -696,7 +708,7 @@ public final class ColorfallGame {
         if (roundState == RoundState.RUNNING) {
             if (roundTimeLeft <= 0) {
                 newState = RoundState.REMOVING_BLOCKS;
-            } else if (specialRound != SpecialRound.MEMORY && specialRound != SpecialRound.BLACKOUT) {
+            } else if (!memoryHidden() && specialRound != SpecialRound.BLACKOUT) {
                 gameMap.animateBlocks(currentColor);
                 gameMap.highlightBlocks(currentColor);
             }
@@ -964,12 +976,31 @@ public final class ColorfallGame {
         }
     }
 
+    private boolean inspectMemoryTile(final Player player, final Block block) {
+        final BlockData original = gameMap.hiddenColor(block);
+        if (original == null) return false;
+        final GamePlayer gp = getGamePlayer(player);
+        if (ticks < gp.getNextInspectionTick()) return true;
+        gp.setNextInspectionTick(ticks + 10);
+        final Color color = Color.fromBlockData(original);
+        final boolean safe = original.equals(currentColor);
+        player.spawnParticle(Particle.DUST, block.getLocation().add(0.5, 1.2, 0.5),
+                             18, 0.18, 0.1, 0.18, 0, new Particle.DustOptions(color.toBukkitColor(), 1.4f));
+        player.sendActionBar(text(color.niceName + (safe ? " — Safe" : " — Unsafe"), safe ? GREEN : RED, BOLD));
+        player.playSound(player.getEyeLocation(), safe ? Sound.BLOCK_NOTE_BLOCK_CHIME : Sound.BLOCK_NOTE_BLOCK_BASS,
+                         1f, safe ? 1.5f : 0.7f);
+        return true;
+    }
+
     /**
      * @return true if the event shall be cancelled, false otherwise.
      */
     public boolean onPlayerRightClick(Player player, ItemStack hand, Block block) {
-        if (hand == null || hand.getType() == Material.AIR) return false;
         if (!canPlay(player)) return false;
+        if (roundState == RoundState.RUNNING && memoryHidden() && block != null && inspectMemoryTile(player, block)) {
+            return true;
+        }
+        if (hand == null || hand.getType() == Material.AIR) return false;
         if (hand.getType() == Material.FEATHER) return tryUseItemInHand(player);
         if (roundState == RoundState.RUNNING) {
             // Dyes.

@@ -438,6 +438,10 @@ public final class GameMap {
         }
     }
 
+    BlockData hiddenColor(final Block block) {
+        return paintedBlocks.get(Vec3i.of(block));
+    }
+
     void hideColors() {
         final BlockData gray = Material.GRAY_CONCRETE.createBlockData();
         for (final Block block : replacedBlocks) {
