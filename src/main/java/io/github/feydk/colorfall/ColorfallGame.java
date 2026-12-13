@@ -90,6 +90,7 @@ public final class ColorfallGame {
     private SpecialRound specialRound;
     private SpecialRound nextSpecialRound;
     private SpecialRound previousSpecialRound;
+    private boolean unexpectedSpeedLogged;
     private final List<Block> goldenBlocks = new ArrayList<>();
     protected boolean obsolete = false;
     @Setter protected boolean test = false;
@@ -241,6 +242,7 @@ public final class ColorfallGame {
             }
             break;
         case END:
+            clearRoundSpeed();
             // Match complete event
             do {
                 MinigameMatchCompleteEvent mmcEvent = new MinigameMatchCompleteEvent(MinigameMatchType.COLORFALL);
@@ -322,6 +324,29 @@ public final class ColorfallGame {
         final GamePlayer gp = getGamePlayer(player);
         return state == GameState.STARTED && gp.isPlayer() && !gp.diedThisRound()
             && player.getGameMode() == GameMode.ADVENTURE;
+    }
+
+    boolean blockUnexpectedSpeed(final Player player, final String cause) {
+        if (state != GameState.STARTED || !getGamePlayer(player).isPlayer()) return false;
+        if (roundState == RoundState.RUNNING && currentRoundIdx % 5 == 0
+            && specialRound == SpecialRound.NEED_FOR_SPEED && canPlay(player)) return false;
+        if (!unexpectedSpeedLogged) {
+            unexpectedSpeedLogged = true;
+            plugin.getLogger().log(java.util.logging.Level.WARNING,
+                                   "Blocked Speed III for " + player.getName() + " in " + getWorldName()
+                                   + " round " + currentRoundIdx + " (" + specialRound + ", " + roundState + ", " + cause + ")",
+                                   new Throwable("Speed application source"));
+        }
+        return true;
+    }
+
+    private void clearRoundSpeed() {
+        if (specialRound != SpecialRound.NEED_FOR_SPEED) return;
+        for (final Player player : getPresentPlayers()) {
+            if (!getGamePlayer(player).isPlayer()) continue;
+            final PotionEffect effect = player.getPotionEffect(PotionEffectType.SPEED);
+            if (effect != null && effect.getAmplifier() == 2) player.removePotionEffect(PotionEffectType.SPEED);
+        }
     }
 
     boolean hasUnlimitedSnowballs(final Player player) {
@@ -482,6 +507,7 @@ public final class ColorfallGame {
             break;
             // Round time is over, remove blocks.
         case REMOVING_BLOCKS:
+            clearRoundSpeed();
             gameMap.clearHighlightBlocks();
             if (specialRound == SpecialRound.MEMORY) gameMap.restorePaintedBlocks();
             awardGoldenBlocks();

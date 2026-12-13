@@ -38,6 +38,7 @@ import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
+import org.bukkit.event.entity.EntityPotionEffectEvent;
 import org.bukkit.event.entity.EntitySpawnEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
@@ -55,6 +56,8 @@ import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 import org.bukkit.event.player.PlayerToggleFlightEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.plugin.IllegalPluginAccessException;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
 import static net.kyori.adventure.text.Component.text;
 import static net.kyori.adventure.text.format.NamedTextColor.*;
@@ -167,6 +170,15 @@ public final class EventListener implements Listener {
             }
         }
         player.setHealth(20);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onSpeedEffect(final EntityPotionEffectEvent event) {
+        if (!(event.getEntity() instanceof Player player)) return;
+        final PotionEffect effect = event.getNewEffect();
+        if (effect == null || !effect.getType().equals(PotionEffectType.SPEED) || effect.getAmplifier() != 2) return;
+        final ColorfallGame game = ColorfallGame.in(player.getWorld());
+        if (game != null && game.blockUnexpectedSpeed(player, event.getCause().name())) event.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
