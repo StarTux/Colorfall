@@ -775,29 +775,23 @@ public final class ColorfallGame {
         }
     }
 
-    public void onPlayerDeath(Player player) {
-        final Component msg = textOfChildren(newline(),
-                                             space(), Mytems.SKELETON_FACE.component,
-                                             text(player.getName() + " had bad timing and lost a life.", RED),
-                                             newline());
-        for (Player p : getPresentPlayers()) {
-            if (!p.equals(player)) {
-                p.sendMessage(msg);
-            }
-        }
-        if (roundState == RoundState.RUNNING || roundState == RoundState.REMOVING_BLOCKS) {
-            player.sendMessage(text(" You lost a life and are put in spectator mode until this round is over.",
-                                    RED));
-        }
+    public void onPlayerDeath(final Player player) {
+        announceDeath(player.getName() + " lost a life.");
     }
 
-    public void onPlayerElimination(Player player) {
+    public void onPlayerElimination(final Player player) {
         getGamePlayer(player).setEndTime(new Date());
+        announceDeath(player.getName() + " is out of the game.");
         inviteToVote(player);
-        for (Player p : getPresentPlayers()) {
-            player.showTitle(Title.title(empty(),
-                                         text(player.getName() + " died and is out of the game", RED)));
-        }
+    }
+
+    private void announceDeath(final String message) {
+        final Component announcement = textOfChildren(
+            Mytems.SKELETON_FACE.component,
+            space(),
+            text(message, RED)
+        );
+        for (final Player player : getPresentPlayers()) player.sendMessage(announcement);
     }
 
     boolean isAnchored(final Player player) {
