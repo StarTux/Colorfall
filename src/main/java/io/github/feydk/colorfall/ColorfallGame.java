@@ -708,9 +708,9 @@ public final class ColorfallGame {
         if (roundState == RoundState.RUNNING) {
             if (roundTimeLeft <= 0) {
                 newState = RoundState.REMOVING_BLOCKS;
-            } else if (!memoryHidden() && specialRound != SpecialRound.BLACKOUT) {
+            } else if (!memoryHidden()) {
                 gameMap.animateBlocks(currentColor);
-                gameMap.highlightBlocks(currentColor);
+                if (specialRound != SpecialRound.BLACKOUT) gameMap.highlightBlocks(currentColor);
             }
         }
         if (roundState == RoundState.REMOVING_BLOCKS && roundTimeLeft <= 0) {
