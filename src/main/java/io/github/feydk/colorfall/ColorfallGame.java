@@ -417,7 +417,9 @@ public final class ColorfallGame {
         }
         if (roundTicks % 10 != 1 || (specialRound != SpecialRound.LOW_GRAVITY
                                      && specialRound != SpecialRound.BLACKOUT
-                                     && specialRound != SpecialRound.NEED_FOR_SPEED)) return;
+                                     && specialRound != SpecialRound.NEED_FOR_SPEED)) {
+            return;
+        }
         final int duration = (int) Math.min(12L, currentRoundDuration - roundTicks);
         if (duration <= 0) return;
         for (final Player player : getPresentPlayers()) {
