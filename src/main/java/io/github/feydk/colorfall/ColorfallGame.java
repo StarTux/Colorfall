@@ -10,6 +10,7 @@ import com.cavetale.mytems.Mytems;
 import com.winthier.creative.BuildWorld;
 import com.winthier.creative.review.MapReview;
 import io.github.feydk.colorfall.util.Players;
+import io.papermc.paper.datacomponent.DataComponentTypes;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -373,9 +374,11 @@ public final class ColorfallGame {
             if (!canPlay(player)) continue;
             final Block floor = player.getLocation().subtract(0, 0.05, 0).getBlock();
             if (!goldenBlocks.contains(floor) || !floor.getBlockData().equals(currentColor)) continue;
-            final ItemStack reward = balancing.goldenReward().create(gameMap);
-            givePowerup(player, reward);
-            player.sendMessage(text("Golden Block! You earned a powerup.", GOLD));
+            final Powerup reward = balancing.goldenReward(getGamePlayer(player));
+            givePowerup(player, reward.create(gameMap));
+            player.sendMessage(text(reward == Powerup.HEART
+                                    ? "Golden Block! You earned an Extra Life. Right-click to use it."
+                                    : "Golden Block! You earned a powerup.", GOLD));
             player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.5f);
         }
         goldenBlocks.clear();
@@ -829,6 +832,20 @@ public final class ColorfallGame {
         if (!canPlay(p)) return false;
         final ItemStack itemInHand = p.getInventory().getItemInMainHand();
         if (itemInHand == null || itemInHand.getType() == Material.AIR) return false;
+        if (itemInHand.getType() == Material.HEART_OF_THE_SEA
+            && Mytems.HEART.getNamespacedKey().equals(itemInHand.getData(DataComponentTypes.ITEM_MODEL))) {
+            itemInHand.subtract(1);
+            getGamePlayer(p).addLife();
+            p.getWorld().spawnParticle(Particle.HEART, p.getEyeLocation(), 12, 0.4, 0.5, 0.4, 0);
+            p.playSound(p.getEyeLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.5f);
+            final Component message = textOfChildren(
+                Mytems.HEART.component,
+                space(),
+                text(p.getName() + " gained an extra life!", GOLD)
+            );
+            for (final Player player : getPresentPlayers()) player.sendMessage(message);
+            return true;
+        }
         if (itemInHand.getType() == Material.FEATHER) {
             if (roundState != RoundState.RUNNING && roundState != RoundState.REMOVING_BLOCKS) return true;
             final Vector jump = p.getLocation().getDirection().multiply(0.65).setY(0.85);
@@ -995,7 +1012,7 @@ public final class ColorfallGame {
             return true;
         }
         if (hand == null || hand.getType() == Material.AIR) return false;
-        if (hand.getType() == Material.FEATHER) return tryUseItemInHand(player);
+        if (hand.getType() == Material.FEATHER || hand.getType() == Material.HEART_OF_THE_SEA) return tryUseItemInHand(player);
         if (roundState == RoundState.RUNNING) {
             // Dyes.
             Color dyeColor = Color.fromDyeMaterial(hand.getType());

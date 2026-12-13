@@ -14,11 +14,13 @@ import org.bukkit.inventory.ItemStack;
 import static net.kyori.adventure.text.Component.text;
 import static net.kyori.adventure.text.format.NamedTextColor.DARK_AQUA;
 import static net.kyori.adventure.text.format.NamedTextColor.GRAY;
+import static net.kyori.adventure.text.format.NamedTextColor.RED;
 import static net.kyori.adventure.text.format.TextDecoration.ITALIC;
 
 @Getter
 @RequiredArgsConstructor
 public enum Powerup {
+    HEART("Heart"),
     MAGNET("Magnet"),
     ANCHOR("Anchor"),
     FEATHER("Feather"),
@@ -43,6 +45,8 @@ public enum Powerup {
 
     public ItemStack create(final GameMap map) {
         return switch (this) {
+        case HEART -> decorate(ItemStack.of(Material.HEART_OF_THE_SEA), Mytems.HEART, text("Extra Life", RED),
+                               List.of(text("Right-click to gain one life.", GRAY)));
         case MAGNET -> decorate(ItemStack.of(Material.IRON_NUGGET), Mytems.MAGNET, text("Magnet"),
                                 List.of(text("Right-click to pull players", DARK_AQUA),
                                         text("within 8 blocks toward you.", DARK_AQUA)));

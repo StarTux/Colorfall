@@ -36,6 +36,7 @@ public final class GamePlayer {
     protected int roundsPlayed = 0;
     protected int deaths = 0;
     protected int livesLeft;
+    private boolean heartAwarded;
     protected boolean superior = false;
     protected int dyesUsed = 0;
     protected int randomizersUsed = 0;
@@ -89,6 +90,10 @@ public final class GamePlayer {
     // Set amount of lives. Note: should only be called once when the game starts.
     public void setLives(int lives) {
         this.livesLeft = lives;
+    }
+
+    void addLife() {
+        livesLeft++;
     }
 
     public boolean isAlive() {

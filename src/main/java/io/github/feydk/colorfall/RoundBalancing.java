@@ -31,6 +31,7 @@ record RoundBalancing(int round, SpecialRound specialRound) {
 
     double dropPercent(final Powerup powerup) {
         return switch (powerup) {
+        case HEART -> 0; // Golden Blocks only
         case ENDER_PEARL, FEATHER, ANCHOR -> 10;
         case SPECIAL_DYE -> scale(20, 5);
         case SPECIAL_CLOCK -> scale(8, 2);
@@ -51,8 +52,12 @@ record RoundBalancing(int round, SpecialRound specialRound) {
         return drops;
     }
 
-    // Golden Blocks always reward one item, weighted by the same drop rates.
-    Powerup goldenReward() {
+    Powerup goldenReward(final GamePlayer gp) {
+        if (!gp.isHeartAwarded() && ThreadLocalRandom.current().nextInt(100) < 5) {
+            gp.setHeartAwarded(true);
+            return Powerup.HEART;
+        }
+        // Otherwise award one regular item weighted by its drop rate.
         final Powerup[] choices = Powerup.values();
         double total = 0;
         for (final Powerup powerup : choices) total += dropPercent(powerup);
