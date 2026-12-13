@@ -163,9 +163,11 @@ public final class GameMap {
                     e.setBlock(currentColor);
                     e.setGlowColorOverride(blockColor.bukkitColor);
                     e.setBrightness(new BlockDisplay.Brightness(15, 15));
-                    e.setTransformation(new Transformation(new Vector3f(-0.5125f, -0.5125f, -0.5125f),
+                    final float scale = 1.05f;
+                    final float offset = -scale * 0.5f;
+                    e.setTransformation(new Transformation(new Vector3f(offset, offset, offset),
                                                            new AxisAngle4f(0f, 0f, 0f, 0f),
-                                                           new Vector3f(1.05f, 1.05f, 1.05f),
+                                                           new Vector3f(scale, scale, scale),
                                                            new AxisAngle4f(0f, 0f, 0f, 0f)));
                 });
             highlightEntities.put(b, entity);
